@@ -1,0 +1,65 @@
+# Backlog front (apps/mobile)
+
+Règles : charte du README (bleu #3366f0, or #ffbf1f, violet #a174ff, jamais de rouge), tutoiement, erreurs « fun ». Écrans selon « Sagax · Écrans du MVP » (16 pages) pour ce qui est dans le périmètre ; Sax en simple emplacement tant que je n'ai pas ses fichiers. Pas de cache, pas d'EAS, pas d'achats, pas de notifications. Dépendance = accord avant. Tests seulement sur la logique. `npm run check` vert à chaque étape. Rien poussé sans accord.
+
+## 1. Squelette
+
+- [x] Expo + Expo Router + TypeScript strict dans apps/mobile, dans le workspace npm
+- [x] src/modules : api, auth, onboarding, game, engagement, mascot, progress, paywall, reminders, settings, tracer, ui (index.ts chacun)
+- [x] Règle ESLint no-restricted-imports entre modules du front, avec test
+- [x] Import de @sagax/shared vérifié ; npm run check couvre le front
+
+⏸
+
+## 2. api
+
+- [ ] Interface typée avec @sagax/shared, une méthode par route utilisée
+- [ ] Implémentation HTTP (EXPO_PUBLIC_API_URL) : jeton Bearer, erreurs typées (account_required, quota_exceeded…)
+- [ ] Fausse API locale en mémoire, même interface
+- [ ] Choix par EXPO_PUBLIC_API_MODE (http | fake)
+
+⏸
+
+## 3. tracer
+
+- [ ] span, log, error, track (même interface que le back)
+- [ ] x-request-id sur chaque appel api
+- [ ] Console en développement ; aucune donnée personnelle
+
+⏸
+
+## 4. auth
+
+- [ ] Connexion anonyme Supabase au premier lancement
+- [ ] Jeton fourni au client api
+
+⏸
+
+## 5. Back : ce que les maquettes demandent en plus
+
+- [ ] Type de test (entreprise, concours public, sans test) enregistré avec la date (onboarding 1/3, « TON TEST SHL »)
+- [ ] Niveau de départ renvoyé dans le bilan du positionnement (« niveau de départ 2 »)
+- [ ] Catégorie prioritaire et son taux pour la séance du jour, accessible à tous (« Priorité : Calcul & numérique (48 %) »)
+
+⏸
+
+## 6. Boucle de jeu
+
+- [ ] Positionnement (6 questions, sans chrono) → résultat → séance du jour → séance terminée
+- [ ] Écran question : 4 choix (touches 1 à 4), Valider, progression Q n/10, série en cours (×1,5 / ×2 / ×3) affichée
+- [ ] Erreur : panneau violet « Oups ! », astuce, « Compris, on continue »
+- [ ] Comparaison locale de la réponse avec celle du back (test)
+- [ ] Fin de séance : envoi des réponses, bilan du back
+- [ ] Résultat : %, détail par catégorie, erreurs avec « Ta réponse »
+- [ ] Anonyme : explications floutées + « Voir mes explications (gratuit) » ; inscrit : visibles, +2 XP à la lecture (test)
+- [ ] Séance terminée : score, +XP, série, objectif, barre de niveau, nouvelle médaille
+
+⏸
+
+## 7. Accueil minimal
+
+- [ ] Série, niveau, objectif du jour (n/20) depuis GET /me/engagement
+- [ ] Carte « Séance du jour · 3 min » avec la priorité, bouton « Commencer la séance »
+- [ ] J-X et préparation si une date est saisie (GET /me/readiness)
+
+⏸

@@ -3,12 +3,13 @@
   "private": true,
   "type": "module",
   "workspaces": [
+    "apps/mobile",
     "packages/shared",
     "supabase/functions/api",
     "supabase/migrations"
   ],
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p apps/mobile",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

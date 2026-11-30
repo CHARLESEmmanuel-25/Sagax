@@ -38,3 +38,23 @@ describe('module boundaries', () => {
     ]);
   });
 });
+
+describe('front module boundaries (apps/mobile)', () => {
+  const game = 'apps/mobile/src/modules/game/session.ts';
+  const screen = 'apps/mobile/src/app/index.tsx';
+
+  it('allows a module public API, forbids its inside', async () => {
+    expect(await lint(game, "export * from '../api/index.ts';\n")).toEqual([]);
+    expect(await lint(game, "export * from './local.ts';\n")).toEqual([]);
+    expect(await lint(game, "export * from '../api/http.ts';\n")).toEqual([
+      'no-restricted-imports',
+    ]);
+  });
+
+  it('screens use modules through index.ts only', async () => {
+    expect(await lint(screen, "export * from '../modules/ui/index.ts';\n")).toEqual([]);
+    expect(await lint(screen, "export * from '../modules/ui/theme.ts';\n")).toEqual([
+      'no-restricted-imports',
+    ]);
+  });
+});
