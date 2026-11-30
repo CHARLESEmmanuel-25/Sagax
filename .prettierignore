@@ -3,3 +3,4 @@ coverage
 package-lock.json
 supabase/.temp
 README.md
+supabase/config.jsonc

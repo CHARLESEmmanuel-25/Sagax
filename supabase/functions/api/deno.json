@@ -1,4 +1,7 @@
 {
+  "compilerOptions": {
+    "lib": ["deno.window"]
+  },
   "imports": {
     "@sagax/shared": "../../../packages/shared/src/index.ts"
   }
