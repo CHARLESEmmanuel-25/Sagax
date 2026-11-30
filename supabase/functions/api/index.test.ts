@@ -1,13 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { createApp } from './index.ts';
+import type { CreateSessionResponse, SessionSummary } from '@sagax/shared';
+import { createMemoryEngagementStore } from './modules/engagement/testing.ts';
+import { createMemoryGameStore } from './modules/game/testing.ts';
 import { createFakeAuth, createMemoryProfiles } from './modules/identity/testing.ts';
+import { seededRng } from './modules/questions/index.ts';
 import { createMemoryAdapter } from './modules/tracer/index.ts';
 
 function setup() {
   const adapter = createMemoryAdapter();
   const auth = createFakeAuth();
   const profiles = createMemoryProfiles();
-  const app = createApp({ adapter, logLevel: 'debug', auth, profiles });
+  const app = createApp({
+    adapter,
+    logLevel: 'debug',
+    auth,
+    profiles,
+    gameStore: createMemoryGameStore(),
+    engagementStore: createMemoryEngagementStore(),
+    rng: seededRng(5),
+  });
   return { app, auth, profiles, records: adapter.records };
 }
 
@@ -101,5 +113,77 @@ describe('/api/me', () => {
     auth.addUser({ id: 'u1', isAnonymous: true, providers: [] });
     await app.request('/api/me', { headers: bearer('token-u1') });
     expect(JSON.stringify(records)).not.toContain('token-u1');
+  });
+});
+
+describe('sessions (UC03: daily session)', () => {
+  const json = (body: unknown) => ({
+    method: 'POST',
+    headers: { ...bearer('token-u1'), 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+  it('start → answer → summary with score, XP, streak, goal and medals', async () => {
+    const { app, auth, records } = setup();
+    auth.addUser({ id: 'u1', isAnonymous: true, providers: [] });
+
+    const started = await app.request('/api/sessions', json({ mode: 'daily' }));
+    expect(started.status).toBe(201);
+    const { sessionId, questions } = (await started.json()) as CreateSessionResponse;
+    expect(questions).toHaveLength(10);
+
+    const answers = questions.map((q) => ({
+      questionId: q.id,
+      choiceIndex: q.answerIndex,
+      timeMs: 9000,
+    }));
+    const done = await app.request(`/api/sessions/${sessionId}/complete`, json({ answers }));
+    expect(done.status).toBe(200);
+    const summary = (await done.json()) as SessionSummary;
+
+    expect(summary.score).toEqual({ correct: 10, total: 10, percent: 100 });
+    // 10 right at level 1, combo: 2×10 + 2×15 + 5×20 + 1×30 = 180, + 50 perfect
+    expect(summary.reward.xp).toEqual({
+      answers: 180,
+      bonuses: { perfect: 50, record: 0, dailyGoal: 0 },
+      total: 230,
+    });
+    expect(summary.reward.level).toMatchObject({ level: 2, leveledUp: true, xp: 230 });
+    expect(summary.reward.streak.days).toBe(1);
+    expect(summary.reward.dailyGoal).toMatchObject({ correct: 10, target: 20 });
+    expect(summary.reward.newMedals.map((m) => m.id)).toEqual(
+      expect.arrayContaining(['first_step', 'perfect_1']),
+    );
+    expect(records).toContainEqual(
+      expect.objectContaining({ kind: 'span', name: 'event:session.completed', ok: true }),
+    );
+  });
+
+  it('validates bodies (400) and requires auth (401)', async () => {
+    const { app, auth } = setup();
+    auth.addUser({ id: 'u1', isAnonymous: true, providers: [] });
+    expect((await app.request('/api/sessions', json({ mode: 'survival' }))).status).toBe(400);
+    expect(
+      (await app.request('/api/sessions', { ...json({ mode: 'daily' }), headers: {} })).status,
+    ).toBe(401);
+    const bad = await app.request(
+      '/api/sessions/x/complete',
+      json({ answers: [{ questionId: 'q', choiceIndex: 7, timeMs: 1 }] }),
+    );
+    expect(bad.status).toBe(400);
+  });
+
+  it("another player's session is a 404", async () => {
+    const { app, auth } = setup();
+    auth.addUser({ id: 'u1', isAnonymous: true, providers: [] });
+    auth.addUser({ id: 'u2', isAnonymous: true, providers: [] });
+    const { sessionId } = (await (
+      await app.request('/api/sessions', json({ mode: 'sprint' }))
+    ).json()) as CreateSessionResponse;
+    const res = await app.request(`/api/sessions/${sessionId}/complete`, {
+      ...json({ answers: [] }),
+      headers: { ...bearer('token-u2'), 'content-type': 'application/json' },
+    });
+    expect(res.status).toBe(404);
   });
 });

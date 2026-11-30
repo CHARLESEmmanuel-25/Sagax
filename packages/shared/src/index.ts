@@ -28,3 +28,66 @@ export type Profile = {
   createdAt: string;
   linkedAt: string | null;
 };
+
+// --- Sessions (game) ---
+
+export type Mode = 'daily' | 'sprint' | 'full_test';
+
+/** POST /api/sessions */
+export type CreateSessionRequest = { mode: Mode };
+export type CreateSessionResponse = { sessionId: string; mode: Mode; questions: Question[] };
+
+/** POST /api/sessions/:id/complete. Unanswered questions are simply left out. */
+export type AnswerInput = { questionId: string; choiceIndex: number; timeMs: number };
+export type CompleteSessionRequest = { answers: AnswerInput[]; timezone?: string };
+
+export type CategoryScore = { category: Category; correct: number; total: number };
+
+// --- Rewards (engagement) ---
+
+export type MedalId =
+  | 'first_step'
+  | 'streak_3'
+  | 'streak_7'
+  | 'streak_30'
+  | 'perfect_1'
+  | 'perfect_10'
+  | 'sprint_15'
+  | 'sprint_25'
+  | 'goal_7'
+  | 'goal_30'
+  | 'correct_100'
+  | 'correct_1000'
+  | 'all_categories'
+  | 'full_test';
+
+export type Medal = { id: MedalId; title: string };
+
+export type SessionReward = {
+  xp: {
+    answers: number;
+    bonuses: { perfect: number; record: number; dailyGoal: number };
+    total: number;
+  };
+  level: {
+    level: number;
+    title: string;
+    xp: number;
+    levelStartXp: number;
+    nextLevelXp: number | null;
+    leveledUp: boolean;
+  };
+  streak: { days: number; extended: boolean; dayCovered: boolean };
+  dailyGoal: { correct: number; target: number; reached: boolean; justReached: boolean };
+  sprintRecord: { best: number; isNew: boolean } | null;
+  newMedals: Medal[];
+};
+
+/** Response of POST /api/sessions/:id/complete: the end-of-session summary. */
+export type SessionSummary = {
+  sessionId: string;
+  mode: Mode;
+  score: { correct: number; total: number; percent: number };
+  byCategory: CategoryScore[];
+  reward: SessionReward;
+};

@@ -11,8 +11,8 @@ function setup() {
   const { tracer, records } = createMemoryTracer();
   const bus = createEventBus();
   const events: AppEvent[] = [];
-  bus.subscribe('identity.linked', (e) => events.push(e));
-  bus.subscribe('identity.deleted', (e) => events.push(e));
+  bus.subscribe('identity.linked', (e) => void events.push(e));
+  bus.subscribe('identity.deleted', (e) => void events.push(e));
   let t = Date.parse('2026-11-30T10:00:00Z');
   const ctx = { auth, profiles, tracer, bus, now: () => new Date((t += 1000)) };
   return { ctx, auth, profiles, records, events };

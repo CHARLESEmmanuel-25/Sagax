@@ -37,7 +37,7 @@ export async function syncLinkedAccount(ctx: IdentityContext, user: AuthUser): P
 
   if (wasAnonymous) {
     const provider = user.providers[0] ?? 'email';
-    ctx.bus.publish({ type: 'identity.linked', userId: user.id, provider });
+    await ctx.bus.publish({ type: 'identity.linked', userId: user.id, provider });
     ctx.tracer.track('signup', { provider });
   }
   return updated;
@@ -47,7 +47,7 @@ export async function syncLinkedAccount(ctx: IdentityContext, user: AuthUser): P
 export async function deleteAccount(ctx: IdentityContext, userId: string): Promise<void> {
   await ctx.auth.deleteUser(userId);
   await ctx.profiles.delete(userId);
-  ctx.bus.publish({ type: 'identity.deleted', userId });
+  await ctx.bus.publish({ type: 'identity.deleted', userId });
   ctx.tracer.track('account_deleted');
 }
 

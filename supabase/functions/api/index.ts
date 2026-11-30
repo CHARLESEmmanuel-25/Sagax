@@ -4,24 +4,43 @@ import type { HealthResponse } from '@sagax/shared';
 import { loadConfig, type Config } from './core/config.ts';
 import { handleError, handleNotFound, requestBus, type AppEnv } from './core/http.ts';
 import {
+  createEngagement,
+  createSupabaseEngagementStore,
+  type EngagementStore,
+} from './modules/engagement/index.ts';
+import { createGameHttp, createSupabaseGameStore, type GameStore } from './modules/game/index.ts';
+import {
   createIdentityHttp,
   createSupabaseIdentity,
   type IdentityDeps,
 } from './modules/identity/index.ts';
+import type { Rng } from './modules/questions/index.ts';
 import {
   createConsoleAdapter,
   tracerMiddleware,
   type TraceAdapter,
 } from './modules/tracer/index.ts';
 
-type Deps = { adapter: TraceAdapter; logLevel: Config['logLevel'] } & IdentityDeps;
+type Deps = IdentityDeps & {
+  adapter: TraceAdapter;
+  logLevel: Config['logLevel'];
+  gameStore: GameStore;
+  engagementStore: EngagementStore;
+  rng?: Rng;
+};
 
 export function createApp(deps: Deps) {
   const identity = createIdentityHttp(deps);
+  const engagement = createEngagement(deps.engagementStore);
+  const game = createGameHttp({
+    store: deps.gameStore,
+    getReward: engagement.getReward,
+    ...(deps.rng ? { rng: deps.rng } : {}),
+  });
 
   const app = new Hono<AppEnv>().basePath('/api');
   app.use(tracerMiddleware({ adapter: deps.adapter, minLevel: deps.logLevel }));
-  app.use(requestBus);
+  app.use(requestBus([engagement.subscribe]));
   app.onError(handleError);
   app.notFound(handleNotFound);
 
@@ -30,6 +49,9 @@ export function createApp(deps: Deps) {
   app.get('/me', identity.requireUser, identity.getMe);
   app.post('/me/link', identity.requireUser, identity.link);
   app.delete('/me', identity.requireUser, identity.deleteMe);
+
+  app.post('/sessions', identity.requireUser, game.start);
+  app.post('/sessions/:id/complete', identity.requireUser, game.complete);
 
   return app;
 }
@@ -44,6 +66,8 @@ if (typeof Deno !== 'undefined') {
       adapter: createConsoleAdapter(),
       logLevel: config.logLevel,
       ...createSupabaseIdentity(supabase),
+      gameStore: createSupabaseGameStore(supabase),
+      engagementStore: createSupabaseEngagementStore(supabase),
     }).fetch,
   );
 }

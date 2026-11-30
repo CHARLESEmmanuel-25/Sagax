@@ -1,0 +1,128 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { AnswerInput, Question } from '@sagax/shared';
+import { createEventBus, type AppEvent } from '../../core/events.ts';
+import { seededRng } from '../questions/index.ts';
+import { createMemoryTracer } from '../tracer/index.ts';
+import { completeSession, startSession } from './service.ts';
+import { createMemoryGameStore } from './testing.ts';
+import type { GameContext } from './types.ts';
+
+let ctx: GameContext;
+let events: AppEvent[];
+
+beforeEach(() => {
+  const bus = createEventBus();
+  events = [];
+  bus.subscribe('session.completed', (e) => void events.push(e));
+  let n = 0;
+  ctx = {
+    store: createMemoryGameStore(),
+    bus,
+    tracer: createMemoryTracer().tracer,
+    rng: seededRng(9),
+    now: () => new Date('2026-12-01T09:00:00Z'),
+    newId: () => `s${++n}`,
+  };
+});
+
+const answer = (q: Question, right: boolean, timeMs = 5000): AnswerInput => ({
+  questionId: q.id,
+  choiceIndex: right ? q.answerIndex : (q.answerIndex + 1) % 4,
+  timeMs,
+});
+
+describe('startSession', () => {
+  it('returns a batch with answers and explanations, starting at level 1', async () => {
+    const s = await startSession(ctx, 'u1', 'daily');
+    expect(s).toMatchObject({ sessionId: 's1', mode: 'daily' });
+    expect(s.questions).toHaveLength(10);
+    expect(
+      s.questions.every((q) => q.difficulty === 1 && q.explanation && q.answerIndex >= 0),
+    ).toBe(true);
+  });
+});
+
+describe('completeSession', () => {
+  it('grades on the server, publishes session.completed and returns the score', async () => {
+    const { sessionId, questions } = await startSession(ctx, 'u1', 'daily');
+    const answers = questions.map((q, i) => answer(q, i < 7));
+
+    const result = await completeSession(ctx, 'u1', sessionId, answers, 'Europe/Paris');
+
+    expect(result.score).toEqual({ correct: 7, total: 10, percent: 70 });
+    expect(result.byCategory.reduce((n, c) => n + c.total, 0)).toBe(10);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      type: 'session.completed',
+      userId: 'u1',
+      sessionId,
+      mode: 'daily',
+      total: 10,
+      timezone: 'Europe/Paris',
+      completedAt: '2026-12-01T09:00:00.000Z',
+    });
+    expect(
+      events[0]?.type === 'session.completed' && events[0].answers.filter((a) => a.correct),
+    ).toHaveLength(7);
+  });
+
+  it('sprint: the score counts answered questions only', async () => {
+    const { sessionId, questions } = await startSession(ctx, 'u1', 'sprint');
+    const result = await completeSession(
+      ctx,
+      'u1',
+      sessionId,
+      questions.slice(0, 12).map((q) => answer(q, true)),
+      'UTC',
+    );
+    expect(result.score).toEqual({ correct: 12, total: 12, percent: 100 });
+  });
+
+  it('full test: unanswered questions count as wrong', async () => {
+    const { sessionId, questions } = await startSession(ctx, 'u1', 'full_test');
+    const result = await completeSession(
+      ctx,
+      'u1',
+      sessionId,
+      questions.slice(0, 10).map((q) => answer(q, true)),
+      'UTC',
+    );
+    expect(result.score).toEqual({ correct: 10, total: 20, percent: 50 });
+  });
+
+  it('adapts the difficulty of the next session', async () => {
+    const first = await startSession(ctx, 'u1', 'daily');
+    await completeSession(
+      ctx,
+      'u1',
+      first.sessionId,
+      first.questions.slice(0, 3).map((q) => answer(q, true)),
+      'UTC',
+    );
+    const next = await startSession(ctx, 'u1', 'daily');
+    expect(next.questions[0]?.difficulty).toBe(2);
+  });
+
+  it("refuses someone else's session (404) and a second completion (409)", async () => {
+    const { sessionId, questions } = await startSession(ctx, 'u1', 'daily');
+    const answers = [answer(questions[0]!, true)];
+    await expect(completeSession(ctx, 'u2', sessionId, answers, 'UTC')).rejects.toMatchObject({
+      code: 'not_found',
+    });
+    await completeSession(ctx, 'u1', sessionId, answers, 'UTC');
+    await expect(completeSession(ctx, 'u1', sessionId, answers, 'UTC')).rejects.toMatchObject({
+      code: 'conflict',
+    });
+  });
+
+  it('refuses unknown or duplicate questions (400)', async () => {
+    const { sessionId, questions } = await startSession(ctx, 'u1', 'daily');
+    const a = answer(questions[0]!, true);
+    await expect(
+      completeSession(ctx, 'u1', sessionId, [{ ...a, questionId: 'nope' }], 'UTC'),
+    ).rejects.toMatchObject({ code: 'invalid_input' });
+    await expect(completeSession(ctx, 'u1', sessionId, [a, a], 'UTC')).rejects.toMatchObject({
+      code: 'invalid_input',
+    });
+  });
+});

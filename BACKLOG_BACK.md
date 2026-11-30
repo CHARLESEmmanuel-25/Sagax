@@ -37,10 +37,10 @@
 
 ## 5. game + engagement
 
-- [ ] POST /sessions : lot de questions (séance 10, sprint 30, test complet 20)
-- [ ] POST /sessions/:id/complete : reçoit les réponses, publie session.completed
-- [ ] engagement écoute : XP (10 × difficulté, +5 si < 8 s, multiplicateur ×1,5 / ×2 / ×3), niveaux, série (1 jour couvert par semaine), objectif du jour (20 bonnes, +50 XP), médailles
-- [ ] Renvoie le bilan de séance
-- [ ] Tests par module, tracer en mémoire
+- [x] POST /sessions : lot de questions (séance 10, sprint 30, test complet 20)
+- [x] POST /sessions/:id/complete : reçoit les réponses, publie session.completed
+- [x] engagement écoute : XP (10 × difficulté, +5 si < 8 s, multiplicateur ×1,5 / ×2 / ×3), niveaux, série (1 jour couvert par semaine), objectif du jour (20 bonnes, +50 XP), médailles
+- [x] Renvoie le bilan de séance
+- [x] Tests par module, tracer en mémoire
 
 ⏸
