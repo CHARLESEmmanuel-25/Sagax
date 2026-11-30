@@ -1,5 +1,6 @@
 import type {
   AnswerInput,
+  Focus,
   Category,
   CategoryScore,
   CreateSessionResponse,
@@ -10,7 +11,7 @@ import { CATEGORIES } from '@sagax/shared';
 import { AppError } from '../../core/errors.ts';
 import { INITIAL_DIFFICULTY, nextDifficulty } from '../questions/index.ts';
 import { buildBatch, emptyStats, placementDifficulty, weakestCategories } from './batch.ts';
-import type { GameContext, PlayerState, StoredSession } from './types.ts';
+import type { GameContext, GameStore, PlayerState, StoredSession } from './types.ts';
 
 const newPlayer = (): PlayerState => ({ difficulty: INITIAL_DIFFICULTY, stats: emptyStats() });
 
@@ -36,7 +37,7 @@ export async function startSession(
   const questions = buildBatch(
     mode,
     player.difficulty.difficulty,
-    weakestCategories(player.stats, ctx.rng),
+    weakestCategories(player.stats),
     ctx.rng,
     options.category,
   );
@@ -129,6 +130,18 @@ export async function completeSession(
     mode: session.mode,
     score: { correct, total, percent: total ? Math.round((100 * correct) / total) : 0 },
     byCategory,
+    ...(session.mode === 'placement' ? { startingLevel: difficulty.difficulty } : {}),
+  };
+}
+
+/** Home screen: the categories the next daily session will favour, with their success rate. */
+export async function getFocus(store: GameStore, userId: string): Promise<Focus> {
+  const stats = (await store.getPlayer(userId))?.stats ?? emptyStats();
+  return {
+    categories: weakestCategories(stats).map((category) => {
+      const { answered, correct } = stats[category];
+      return { category, rate: answered ? Math.round((100 * correct) / answered) : null };
+    }),
   };
 }
 

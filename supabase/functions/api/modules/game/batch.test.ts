@@ -63,7 +63,7 @@ describe('weakestCategories', () => {
       numeric: { answered: 10, correct: 5 },
       deduction: { answered: 10, correct: 8 },
     });
-    expect(weakestCategories(s, seededRng(1))).toEqual(['verbal', 'numeric']);
+    expect(weakestCategories(s)).toEqual(['verbal', 'numeric']);
   });
 
   it('never played counts as weakest', () => {
@@ -72,7 +72,13 @@ describe('weakestCategories', () => {
       verbal: { answered: 10, correct: 1 },
       numeric: { answered: 10, correct: 1 },
     });
-    expect(weakestCategories(s, seededRng(1))[0]).toBe('deduction');
+    expect(weakestCategories(s)[0]).toBe('deduction');
+  });
+
+  it('ties keep a fixed order, so the home preview matches the session built later', () => {
+    const tied = stats({});
+    expect(weakestCategories(tied)).toEqual(weakestCategories(tied));
+    expect(weakestCategories(tied)).toEqual(['sequence', 'verbal']);
   });
 });
 

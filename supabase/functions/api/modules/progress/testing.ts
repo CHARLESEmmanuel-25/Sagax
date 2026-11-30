@@ -1,14 +1,13 @@
 // Test double for the progress store. Not exported from index.ts.
 import type { DayRecord } from './rules.ts';
-import type { ProgressStore } from './types.ts';
+import type { ProgressStore, TestInfo } from './types.ts';
 
 export function createMemoryProgressStore(): ProgressStore {
-  const dates = new Map<string, string>();
+  const tests = new Map<string, TestInfo>();
   const days = new Map<string, DayRecord>();
   return {
-    getTestDate: async (userId) => dates.get(userId) ?? null,
-    setTestDate: async (userId, date) =>
-      void (date ? dates.set(userId, date) : dates.delete(userId)),
+    getTest: async (userId) => tests.get(userId) ?? { date: null, type: null },
+    setTest: async (userId, test) => void tests.set(userId, { ...test }),
     getDays: async (userId, from, to) =>
       [...days.entries()]
         .filter(([k, d]) => k.startsWith(`${userId}/`) && d.day >= from && d.day <= to)

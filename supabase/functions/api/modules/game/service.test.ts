@@ -4,7 +4,7 @@ import { createEventBus, type AppEvent } from '../../core/events.ts';
 import { seededRng } from '../questions/index.ts';
 import { createMemoryTracer } from '../tracer/index.ts';
 import { AppError } from '../../core/errors.ts';
-import { completeSession, readExplanation, startSession } from './service.ts';
+import { completeSession, getFocus, readExplanation, startSession } from './service.ts';
 import { createMemoryGameStore } from './testing.ts';
 import type { GameContext } from './types.ts';
 
@@ -195,6 +195,75 @@ describe('readExplanation (F14)', () => {
     });
     await expect(readExplanation(ctx, 'u2', sessionId, 'nope')).rejects.toMatchObject({
       code: 'not_found',
+    });
+  });
+});
+
+describe('what the mockups need (step 5)', () => {
+  it('placement summary gives the starting level', async () => {
+    const { sessionId, questions } = await startSession(ctx, 'u1', 'placement');
+    const result = await completeSession(
+      ctx,
+      'u1',
+      sessionId,
+      questions.slice(0, 4).map((q) => answer(q, true)),
+      'UTC',
+    );
+    expect(result.startingLevel).toBe(2);
+    const daily = await startSession(ctx, 'u1', 'daily');
+    const other = await completeSession(ctx, 'u1', daily.sessionId, [], 'UTC');
+    expect(other.startingLevel).toBeUndefined();
+  });
+
+  it('focus: the 2 categories the daily session favours, with their success rate', async () => {
+    expect(await getFocus(ctx.store, 'u1')).toEqual({
+      categories: [
+        { category: 'sequence', rate: null },
+        { category: 'verbal', rate: null },
+      ],
+    });
+    const { sessionId, questions } = await startSession(ctx, 'u1', 'training', {
+      category: 'numeric',
+    });
+    await completeSession(
+      ctx,
+      'u1',
+      sessionId,
+      questions.map((q, i) => answer(q, i < 5)),
+      'UTC',
+    );
+    const t = await startSession(ctx, 'u1', 'training', { category: 'sequence' });
+    await completeSession(
+      ctx,
+      'u1',
+      t.sessionId,
+      t.questions.map((q) => answer(q, true)),
+      'UTC',
+    );
+    // verbal and deduction never played come first; then numeric at 50 %
+    expect((await getFocus(ctx.store, 'u1')).categories.map((c) => c.category)).toEqual([
+      'verbal',
+      'deduction',
+    ]);
+    const v = await startSession(ctx, 'u1', 'training', { category: 'verbal' });
+    await completeSession(
+      ctx,
+      'u1',
+      v.sessionId,
+      v.questions.map((q) => answer(q, true)),
+      'UTC',
+    );
+    const d = await startSession(ctx, 'u1', 'training', { category: 'deduction' });
+    await completeSession(
+      ctx,
+      'u1',
+      d.sessionId,
+      d.questions.map((q) => answer(q, true)),
+      'UTC',
+    );
+    expect((await getFocus(ctx.store, 'u1')).categories[0]).toEqual({
+      category: 'numeric',
+      rate: 50,
     });
   });
 });

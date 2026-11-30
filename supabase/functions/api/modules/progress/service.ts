@@ -4,6 +4,7 @@ import type {
   PlanView,
   ProgressView,
   Readiness,
+  TestType,
 } from '@sagax/shared';
 import { addDays, daysBetween, localDay } from '../../core/dates.ts';
 import { AppError } from '../../core/errors.ts';
@@ -51,22 +52,31 @@ export function createProgress(deps: ProgressDeps) {
     });
   };
 
-  /** F03: a future day in the player's time zone, or null. */
-  async function setTestDate(userId: string, date: string | null, now: Date, timezone: string) {
+  /** F03: a future day in the player's time zone, or null; the test type is kept if not given. */
+  async function setTestDate(
+    userId: string,
+    date: string | null,
+    now: Date,
+    timezone: string,
+    type?: TestType,
+  ) {
     if (date !== null && daysBetween(today(now, timezone), date) <= 0) {
       throw new AppError('invalid_input', 'The test date must be in the future');
     }
-    await store.setTestDate(userId, date);
+    const current = await store.getTest(userId);
+    await store.setTest(userId, { date, type: type ?? current.type });
     return { testDate: date };
   }
 
-  /** F28, everyone. */
+  /** F28, everyone. The test type shows even without a date. */
   async function readiness(userId: string, now: Date, timezone: string): Promise<Readiness> {
     const day = today(now, timezone);
-    const testDate = await store.getTestDate(userId);
-    if (!testDate || daysBetween(day, testDate) < 0)
-      return { testDate: null, daysLeft: null, score: null };
+    const { date: testDate, type: testType } = await store.getTest(userId);
+    if (!testDate || daysBetween(day, testDate) < 0) {
+      return { testType, testDate: null, daysLeft: null, score: null };
+    }
     return {
+      testType,
       testDate,
       daysLeft: daysBetween(day, testDate),
       score: readinessScore(await lastDays(userId, day), day),
@@ -102,7 +112,7 @@ export function createProgress(deps: ProgressDeps) {
     await requirePremium(viewer);
     const day = today(now, timezone);
     const days = await lastDays(viewer.id, day);
-    const testDate = await store.getTestDate(viewer.id);
+    const { date: testDate } = await store.getTest(viewer.id);
     return {
       testDate,
       days: buildPlan(

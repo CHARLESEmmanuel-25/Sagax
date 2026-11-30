@@ -9,6 +9,7 @@ const TestDateBody = z.object({
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .refine((d) => !Number.isNaN(Date.parse(d)), 'invalid date')
     .nullable(),
+  testType: z.enum(['company', 'public_exam', 'none']).optional(),
   timezone: z.string().min(1).max(64).optional(),
 });
 
@@ -25,6 +26,7 @@ export function createProgressHttp(deps: ProgressDeps) {
         body.date,
         new Date(),
         body.timezone ?? 'Europe/Paris',
+        body.testType,
       ),
     );
   };

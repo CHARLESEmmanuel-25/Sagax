@@ -1,3 +1,4 @@
+import type { TestType } from '@sagax/shared';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { DayRecord } from './rules.ts';
 import type { ProgressStore } from './types.ts';
@@ -9,18 +10,22 @@ const check = <T>({ data, error }: { data: T; error: unknown }): T => {
 
 export function createSupabaseProgressStore(client: SupabaseClient): ProgressStore {
   return {
-    async getTestDate(userId) {
+    async getTest(userId) {
       const row = check(
         await client
           .from('progress_profiles')
-          .select('test_date')
+          .select('test_date, test_type')
           .eq('user_id', userId)
-          .maybeSingle<{ test_date: string | null }>(),
+          .maybeSingle<{ test_date: string | null; test_type: TestType | null }>(),
       );
-      return row?.test_date ?? null;
+      return { date: row?.test_date ?? null, type: row?.test_type ?? null };
     },
-    async setTestDate(userId, date) {
-      check(await client.from('progress_profiles').upsert({ user_id: userId, test_date: date }));
+    async setTest(userId, test) {
+      check(
+        await client
+          .from('progress_profiles')
+          .upsert({ user_id: userId, test_date: test.date, test_type: test.type }),
+      );
     },
     async getDays(userId, from, to) {
       const rows = check(

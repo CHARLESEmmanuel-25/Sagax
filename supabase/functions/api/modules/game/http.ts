@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { AppError } from '../../core/errors.ts';
 import { parseBody, type AppEnv } from '../../core/http.ts';
 import type { Rng } from '../questions/index.ts';
-import { completeSession, readExplanation, startSession } from './service.ts';
+import { completeSession, getFocus, readExplanation, startSession } from './service.ts';
 import type { GameContext, GameStore } from './types.ts';
 
 const Timezone = z.string().min(1).max(64).optional();
@@ -89,5 +89,8 @@ export function createGameHttp(deps: GameDeps) {
     return c.json<ExplanationReadResponse>({ awarded, xp: awarded ? CURIOSITY_XP : 0 });
   };
 
-  return { start, complete, explanationRead };
+  /** GET /me/focus — open to anonymous players (home card « Priorité »). */
+  const focus: Handler<AppEnv> = async (c) => c.json(await getFocus(deps.store, c.get('user').id));
+
+  return { start, complete, explanationRead, focus };
 }

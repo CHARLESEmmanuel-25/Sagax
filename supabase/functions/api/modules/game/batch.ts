@@ -33,12 +33,13 @@ const shuffled = <T>(rng: Rng, items: readonly T[]) =>
     .sort((a, b) => a.key - b.key)
     .map((x) => x.item);
 
-/** Lowest success rate first; never played counts as 0 %. Ties are random. */
-export function weakestCategories(stats: CategoryStats, rng: Rng, n = 2): Category[] {
+/**
+ * Lowest success rate first; never played comes before everything. Ties keep the CATEGORIES
+ * order, so what the home screen announces is what the daily session will favour.
+ */
+export function weakestCategories(stats: CategoryStats, n = 2): Category[] {
   const rate = (c: Category) => (stats[c].answered ? stats[c].correct / stats[c].answered : -1);
-  return shuffled(rng, CATEGORIES)
-    .sort((a, b) => rate(a) - rate(b))
-    .slice(0, n);
+  return [...CATEGORIES].sort((a, b) => rate(a) - rate(b)).slice(0, n);
 }
 
 function categoriesFor(mode: Mode, weakest: Category[], rng: Rng, category?: Category): Category[] {

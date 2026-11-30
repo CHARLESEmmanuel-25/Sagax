@@ -37,9 +37,10 @@ Règles : charte du README (bleu #3366f0, or #ffbf1f, violet #a174ff, jamais de 
 
 ## 5. Back : ce que les maquettes demandent en plus
 
-- [ ] Type de test (entreprise, concours public, sans test) enregistré avec la date (onboarding 1/3, « TON TEST SHL »)
-- [ ] Niveau de départ renvoyé dans le bilan du positionnement (« niveau de départ 2 »)
-- [ ] Catégorie prioritaire et son taux pour la séance du jour, accessible à tous (« Priorité : Calcul & numérique (48 %) »)
+- [x] Type de test (entreprise, concours public, sans test) enregistré avec la date (onboarding 1/3, « TON TEST SHL »)
+- [x] Niveau de départ renvoyé dans le bilan du positionnement (« niveau de départ 2 »)
+- [x] Catégorie prioritaire et son taux pour la séance du jour, accessible à tous (« Priorité : Calcul & numérique (48 %) »)
+- [ ] Migration 20261130170000_test_type à appliquer sur sagax-dev (avec le déploiement)
 
 ⏸
 

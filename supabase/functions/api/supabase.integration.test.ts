@@ -181,10 +181,10 @@ describe('Supabase adapters', () => {
 
   it('progress: test date and days by range', async () => {
     const store = createSupabaseProgressStore(admin);
-    await store.setTestDate(user.id, '2027-03-15');
-    expect(await store.getTestDate(user.id)).toBe('2027-03-15');
-    await store.setTestDate(user.id, null);
-    expect(await store.getTestDate(user.id)).toBeNull();
+    await store.setTest(user.id, { date: '2027-03-15', type: 'company' });
+    expect(await store.getTest(user.id)).toEqual({ date: '2027-03-15', type: 'company' });
+    await store.setTest(user.id, { date: null, type: 'company' });
+    expect(await store.getTest(user.id)).toEqual({ date: null, type: 'company' });
 
     const day = (d: string) => ({
       day: d,
@@ -225,7 +225,10 @@ describe('Supabase adapters', () => {
       }),
     });
     await createSupabaseEntitlementsStore(admin).incrementFullTests(victim.id, '2026-W49');
-    await createSupabaseProgressStore(admin).setTestDate(victim.id, '2027-01-01');
+    await createSupabaseProgressStore(admin).setTest(victim.id, {
+      date: '2027-01-01',
+      type: 'none',
+    });
     for (const t of TABLES) expect(await rowCount(t, victim.id), t).toBeGreaterThan(0);
 
     expect((await app.request('/api/me', { method: 'DELETE', headers: auth })).status).toBe(204);

@@ -75,6 +75,7 @@ export function createApp(deps: Deps) {
   app.delete('/me', identity.requireUser, identity.deleteMe);
   app.get('/me/engagement', identity.requireUser, engagement.view);
   app.get('/me/entitlements', identity.requireUser, entitlements.view);
+  app.get('/me/focus', identity.requireUser, game.focus);
   app.put('/me/test-date', identity.requireUser, progress.setTestDate);
   app.get('/me/readiness', identity.requireUser, progress.readiness);
   app.get('/me/progress', identity.requireUser, progress.view);

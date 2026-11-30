@@ -95,6 +95,8 @@ export type SessionSummary = {
   mode: Mode;
   score: { correct: number; total: number; percent: number };
   byCategory: CategoryScore[];
+  /** Placement test only: the starting difficulty it set. */
+  startingLevel?: Difficulty;
   reward: SessionReward;
 };
 
@@ -126,11 +128,23 @@ export type Entitlements = {
 // --- Progress ---
 
 /** PUT /api/me/test-date — a future day, or null to remove it. */
-export type TestDateRequest = { date: string | null; timezone?: string };
+/** Onboarding 1/3: company test (e.g. SHL), public exam, or no test planned. */
+export type TestType = 'company' | 'public_exam' | 'none';
+
+/** testType left out = unchanged. */
+export type TestDateRequest = { date: string | null; testType?: TestType; timezone?: string };
 export type TestDateResponse = { testDate: string | null };
 
 /** GET /api/me/readiness?timezone=… (everyone, home screen). All null without a test date. */
-export type Readiness = { testDate: string | null; daysLeft: number | null; score: number | null };
+export type Readiness = {
+  testType: TestType | null;
+  testDate: string | null;
+  daysLeft: number | null;
+  score: number | null;
+};
+
+/** GET /api/me/focus: the 2 categories the daily session favours (rate in %, null if never played). */
+export type Focus = { categories: { category: Category; rate: number | null }[] };
 
 /** GET /api/me/progress?timezone=… (registered players). */
 export type ProgressView = {

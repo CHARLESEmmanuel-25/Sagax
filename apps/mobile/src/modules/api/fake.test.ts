@@ -75,7 +75,14 @@ describe('fake api (develop and test the app without the back)', () => {
   it('can start registered, and test date drives readiness', async () => {
     const api = createFakeApi({ registered: true });
     expect((await api.getMe()).isAnonymous).toBe(false);
-    expect(await api.getReadiness()).toEqual({ testDate: null, daysLeft: null, score: null });
+    expect(await api.getReadiness()).toEqual({
+      testType: null,
+      testDate: null,
+      daysLeft: null,
+      score: null,
+    });
+    await api.setTestDate({ date: null, testType: 'company' });
+    expect((await api.getReadiness()).testType).toBe('company');
     await api.setTestDate({ date: '2099-01-01' });
     expect((await api.getReadiness()).testDate).toBe('2099-01-01');
     await expect(api.setTestDate({ date: '2000-01-01' })).rejects.toMatchObject({

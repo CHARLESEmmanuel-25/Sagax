@@ -8,6 +8,7 @@ import type {
   Profile,
   Question,
   SessionSummary,
+  TestType,
 } from '@sagax/shared';
 import { CATEGORIES } from '@sagax/shared';
 import { ApiError } from './errors.ts';
@@ -170,6 +171,7 @@ export function createFakeApi(options: FakeApiOptions = {}): SagaxApi {
     medals: [] as MedalId[],
     fullTestsUsed: 0,
     testDate: null as string | null,
+    testType: null as TestType | null,
   };
   const sessions = new Map<
     string,
@@ -212,18 +214,21 @@ export function createFakeApi(options: FakeApiOptions = {}): SagaxApi {
       fullTestsLeft: Math.max(0, 1 - state.fullTestsUsed),
     }),
     getReadiness: async () => {
-      if (!state.testDate) return { testDate: null, daysLeft: null, score: null };
+      if (!state.testDate)
+        return { testType: state.testType, testDate: null, daysLeft: null, score: null };
       const daysLeft = Math.round((Date.parse(state.testDate) - Date.parse(today())) / 86_400_000);
       return {
+        testType: state.testType,
         testDate: state.testDate,
         daysLeft,
         score: Math.min(100, Math.round(state.totalCorrect / 2)),
       };
     },
-    setTestDate: async ({ date }) => {
+    setTestDate: async ({ date, testType }) => {
       if (date !== null && date <= today())
         throw new ApiError(400, 'invalid_input', 'The test date must be in the future');
       state.testDate = date;
+      if (testType) state.testType = testType;
       return { testDate: date };
     },
     startSession: async ({ mode, category }) => {

@@ -68,6 +68,7 @@ describe('test date (F03)', () => {
 describe('readiness (F28), open to everyone', () => {
   it('hidden without a date', async () => {
     expect(await setup().progress.readiness('u1', now, tz)).toEqual({
+      testType: null,
       testDate: null,
       daysLeft: null,
       score: null,
@@ -79,6 +80,7 @@ describe('readiness (F28), open to everyone', () => {
     await progress.setTestDate('u1', '2026-12-11', now, tz);
     await play('daily', Array(10).fill(true));
     expect(await progress.readiness('u1', now, tz)).toEqual({
+      testType: null,
       testDate: '2026-12-11',
       daysLeft: 10,
       score: 25,
@@ -143,5 +145,24 @@ describe('stats (F27) and plan (F29): Premium', () => {
     const plan = await progress.plan(member, now, tz);
     expect(plan.days).toHaveLength(3);
     expect(plan.days[0]?.tasks[0]).toEqual({ kind: 'daily', done: true });
+  });
+});
+
+describe('test type (onboarding 1/3, « TON TEST SHL »)', () => {
+  it('stored with the date, shown even without a date', async () => {
+    const { progress } = setup();
+    expect((await progress.readiness('u1', now, tz)).testType).toBeNull();
+    await progress.setTestDate('u1', null, now, tz, 'public_exam');
+    expect(await progress.readiness('u1', now, tz)).toEqual({
+      testType: 'public_exam',
+      testDate: null,
+      daysLeft: null,
+      score: null,
+    });
+    await progress.setTestDate('u1', '2026-12-13', now, tz);
+    expect(await progress.readiness('u1', now, tz)).toMatchObject({
+      testType: 'public_exam',
+      daysLeft: 12,
+    });
   });
 });
