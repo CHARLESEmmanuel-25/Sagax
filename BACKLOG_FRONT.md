@@ -1,6 +1,6 @@
 # Backlog front (apps/mobile)
 
-Règles : charte du README (bleu #3366f0, or #ffbf1f, violet #a174ff, jamais de rouge), tutoiement, erreurs « fun ». Écrans selon « Sagax · Écrans du MVP » (16 pages) pour ce qui est dans le périmètre ; Sax en simple emplacement tant que je n'ai pas ses fichiers. Pas de cache, pas d'EAS, pas d'achats, pas de notifications. Dépendance = accord avant. Tests seulement sur la logique. `npm run check` vert à chaque étape. Rien poussé sans accord.
+Règles : charte du README (bleu #3366f0, or #ffbf1f, violet #a174ff, jamais de rouge), tutoiement, erreurs « fun ». Écrans selon « Sagax · Écrans du MVP » (16 pages) pour ce qui est dans le périmètre ; Sax en simple emplacement tant que je n'ai pas ses fichiers. Pas de cache, pas d'EAS, pas d'achats, pas de notifications. Dépendance = accord avant. Tests seulement sur la logique. Le front se teste seul : fausse API, tracer en mémoire, aucun back ni réseau ; la logique vit dans des fichiers .ts sans import de react-native (testables par Vitest), les écrans restent minces. `npm run check` vert à chaque étape. Rien poussé sans accord.
 
 ## 1. Squelette
 

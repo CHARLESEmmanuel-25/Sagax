@@ -17,7 +17,9 @@
     "check": "npm run typecheck && npm run lint && npm run format:check && npm run deno:check && npm test",
     "deno:check": "cd supabase/functions/api && deno check index.ts",
     "test:integration": "vitest run --config vitest.integration.config.ts",
-    "test:e2e": "vitest run --config vitest.e2e.config.ts"
+    "test:e2e": "vitest run --config vitest.e2e.config.ts",
+    "test:mobile": "vitest run apps/mobile --passWithNoTests",
+    "test:api": "vitest run supabase/functions/api"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
