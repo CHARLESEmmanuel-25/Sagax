@@ -47,8 +47,6 @@ export type SessionInput = {
   mode: Mode;
   total: number;
   answers: AnsweredQuestion[];
-  /** Questions per category in the session (sprint: answered ones). */
-  categoryTotals: Partial<Record<Category, number>>;
 };
 
 export const DAILY_GOAL = 20;
@@ -99,19 +97,21 @@ export function levelFor(xp: number) {
   };
 }
 
-/** What a medal looks at: the state after the session, and the session itself. */
+/**
+ * What a medal looks at: the state after the session (persistent counters) and the session
+ * itself. Session medals (combo, perfect, sprint, all_round) store nothing.
+ */
 type SessionFacts = SessionInput & { correct: number; bestCombo: number };
 
 const PERFECT_MIN_QUESTIONS = 10;
-const ALL_ROUND_RATE = 0.8;
+/** A full test has 5 questions per category: 80 % = at least 4 right in each. */
+const ALL_ROUND_MIN_CORRECT = 4;
 
 const allRound = (x: SessionFacts) =>
   x.mode === 'full_test' &&
-  CATEGORIES.every((c) => {
-    const total = x.categoryTotals[c] ?? 0;
-    const right = x.answers.filter((a) => a.correct && a.category === c).length;
-    return total > 0 && right / total >= ALL_ROUND_RATE;
-  });
+  CATEGORIES.every(
+    (c) => x.answers.filter((a) => a.correct && a.category === c).length >= ALL_ROUND_MIN_CORRECT,
+  );
 
 export const MEDALS: (Medal & { earned: (s: EngagementState, x: SessionFacts) => boolean })[] = [
   { id: 'first_step', title: 'Premier pas', earned: (s) => s.sessions >= 1 },

@@ -12,8 +12,6 @@ export type AppEvent =
       timezone: string;
       /** Number of questions in the session (sprint: answered ones). */
       total: number;
-      /** Questions per category in the session (sprint: answered ones). */
-      categoryTotals: Partial<Record<Category, number>>;
       answers: { category: Category; difficulty: Difficulty; correct: boolean; timeMs: number }[];
     }
   | { type: 'explanation.read'; userId: string; sessionId: string; questionId: string }

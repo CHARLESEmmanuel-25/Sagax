@@ -21,7 +21,6 @@ const event = (mode: Completed['mode'], answers: [Category, Difficulty, boolean]
   completedAt: '2026-12-01T09:00:00Z',
   timezone: 'UTC',
   total: answers.length,
-  categoryTotals: {},
   answers: answers.map(([category, difficulty, correct]) => ({
     category,
     difficulty,
