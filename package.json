@@ -14,7 +14,8 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm run deno:check && npm test",
-    "deno:check": "cd supabase/functions/api && deno check index.ts"
+    "deno:check": "cd supabase/functions/api && deno check index.ts",
+    "test:integration": "vitest run --config vitest.integration.config.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
