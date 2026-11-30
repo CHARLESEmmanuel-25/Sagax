@@ -76,3 +76,12 @@
 - [x] Webhook RevenueCat (secret partagé) → entitlements_premium (actif, essai, expiration) ; pas de vérification StoreKit côté back
 
 ⏸
+
+## 9. Déploiement de la fonction et CI
+
+- [x] Config de la fonction api : vérification JWT de la passerelle désactivée (le back vérifie lui-même ; le webhook RevenueCat n'a pas de JWT)
+- [ ] Déployer api sur sagax-dev et smoke test HTTPS (health, profil anonyme, séance, webhook 401)
+- [ ] Test UC02 sur la vraie base : anonyme → rattachement e-mail → même profil, mêmes données (écrit, `npm run test:e2e` à lancer)
+- [x] CI GitHub Actions : npm run check à chaque push et pull request (sans secret)
+
+⏸

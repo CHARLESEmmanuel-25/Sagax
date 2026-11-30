@@ -465,6 +465,14 @@
     // },
   },
 
+  "functions": {
+    "api": {
+      // The gateway must not require a Supabase JWT: /health and the RevenueCat webhook have none.
+      // Protected routes check the token themselves (identity.requireUser → 401).
+      "verify_jwt": false
+    }
+  },
+
   "analytics": {
     "enabled": true,
     "port": 54327,

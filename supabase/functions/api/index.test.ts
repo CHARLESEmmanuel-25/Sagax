@@ -423,3 +423,43 @@ describe('POST /api/webhooks/revenuecat', () => {
     expect((await app.request('/api/webhooks/revenuecat', hook({ nope: 1 }))).status).toBe(400);
   });
 });
+
+describe('every protected route requires a token (the gateway does not check JWTs)', () => {
+  const PUBLIC = ['GET /api/health', 'POST /api/webhooks/revenuecat'];
+  const routes = () =>
+    setup()
+      .app.routes.filter((r) => r.method !== 'ALL')
+      .map((r) => `${r.method} ${r.path}`)
+      .filter((r, i, all) => all.indexOf(r) === i);
+
+  it('only /health and the RevenueCat webhook are public', () => {
+    const all = routes();
+    expect(all.length).toBeGreaterThan(10);
+    expect(all.filter((r) => PUBLIC.includes(r))).toEqual(PUBLIC);
+  });
+
+  it.each(routes().filter((r) => !PUBLIC.includes(r)))(
+    '%s → 401 without or with a bad token',
+    async (route) => {
+      const [method, path] = route.split(' ') as [string, string];
+      const url = path.replace(/:\w+/g, 'x');
+      const { app, auth } = setup();
+      auth.addUser({ id: 'u1', isAnonymous: false, providers: ['apple'] });
+      const init = (headers: Record<string, string>) => ({
+        method,
+        headers: { 'content-type': 'application/json', ...headers },
+        ...(method === 'GET' ? {} : { body: '{}' }),
+      });
+
+      for (const headers of [
+        {},
+        { authorization: 'Bearer forged' },
+        { authorization: 'token-u1' },
+      ]) {
+        const res = await app.request(url, init(headers));
+        expect(res.status, JSON.stringify(headers)).toBe(401);
+        expect(await res.json()).toMatchObject({ error: { code: 'unauthorized' } });
+      }
+    },
+  );
+});
