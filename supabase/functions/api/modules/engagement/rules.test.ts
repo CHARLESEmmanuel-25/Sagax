@@ -5,6 +5,7 @@ import {
   applySession,
   INITIAL_STATE,
   levelFor,
+  MEDALS,
   type EngagementState,
   type SessionInput,
 } from './rules.ts';
@@ -24,6 +25,10 @@ const session = (
   mode: 'daily',
   total: answers.length,
   answers,
+  categoryTotals: answers.reduce<SessionInput['categoryTotals']>(
+    (t, a) => ({ ...t, [a.category]: (t[a.category] ?? 0) + 1 }),
+    {},
+  ),
   ...extra,
 });
 
@@ -223,37 +228,141 @@ describe('applySession', () => {
     });
   });
 
-  describe('medals', () => {
+  describe('medals (final list)', () => {
+    const ids = (r: { reward: { newMedals: { id: string }[] } }) =>
+      r.reward.newMedals.map((m) => m.id);
+    const right = (n: number, difficulty: Difficulty = 1, category: Category = 'numeric') =>
+      Array.from({ length: n }, () => ok(difficulty, 10_000, category));
+    const fullTest = (perCategory: Record<Category, number>) =>
+      session(
+        (Object.entries(perCategory) as [Category, number][]).flatMap(([c, n]) => [
+          ...right(n, 1, c),
+          ...Array.from({ length: 5 - n }, () => ({ ...ko(), category: c })),
+        ]),
+        {
+          mode: 'full_test',
+          total: 20,
+          categoryTotals: { sequence: 5, verbal: 5, numeric: 5, deduction: 5 },
+        },
+      );
+
+    it('has the 14 final medals with their French titles', () => {
+      expect(MEDALS.map((m) => [m.id, m.title])).toEqual([
+        ['first_step', 'Premier pas'],
+        ['combo_5', 'En rythme'],
+        ['combo_10', 'Inarrêtable'],
+        ['perfect', 'Sans faute'],
+        ['sprint_15', 'Éclair'],
+        ['sprint_25', 'Foudre'],
+        ['daily_goal', 'Objectif tenu'],
+        ['streak_3', 'Régulier'],
+        ['streak_7', 'Une semaine'],
+        ['correct_100', 'Centurion'],
+        ['correct_500', 'Marathonien'],
+        ['hard_10', 'Haut niveau'],
+        ['all_round', 'Polyvalent'],
+        ['level_5', 'Niveau 5'],
+      ]);
+    });
+
     it('are announced once', () => {
       const first = play(INITIAL_STATE, '2026-12-01');
-      const second = play(first.state, '2026-12-01');
-      expect(second.reward.newMedals.map((m) => m.id)).not.toContain('first_step');
+      expect(ids(first)).toContain('first_step');
+      expect(ids(play(first.state, '2026-12-01'))).not.toContain('first_step');
     });
 
-    it('all_categories once every category has a right answer', () => {
-      const all = session([
-        ok(1, 1, 'sequence'),
-        ok(1, 1, 'verbal'),
-        ok(1, 1, 'numeric'),
-        ok(1, 1, 'deduction'),
-      ]);
-      expect(play(INITIAL_STATE, '2026-12-01', all).reward.newMedals.map((m) => m.id)).toContain(
-        'all_categories',
+    it('combo_5 / combo_10: right answers in a row within a session', () => {
+      expect(ids(play(INITIAL_STATE, '2026-12-01', session(right(4))))).not.toContain('combo_5');
+      expect(
+        ids(play(INITIAL_STATE, '2026-12-01', session([...right(3), ko(), ...right(5)]))),
+      ).toContain('combo_5');
+      const ten = ids(play(INITIAL_STATE, '2026-12-01', session(right(10))));
+      expect(ten).toEqual(expect.arrayContaining(['combo_5', 'combo_10']));
+    });
+
+    it('perfect: 100 % on a full test or a training of 10+ questions only', () => {
+      const training = (n: number) => session(right(n), { mode: 'training' });
+      expect(ids(play(INITIAL_STATE, '2026-12-01', training(10)))).toContain('perfect');
+      expect(ids(play(INITIAL_STATE, '2026-12-01', training(9)))).not.toContain('perfect');
+      expect(ids(play(INITIAL_STATE, '2026-12-01', session(right(10))))).not.toContain('perfect'); // daily
+      const missing = session(right(9), { mode: 'training', total: 10 });
+      expect(ids(play(INITIAL_STATE, '2026-12-01', missing))).not.toContain('perfect');
+    });
+
+    it('sprint_15 / sprint_25: right answers in one sprint', () => {
+      const sprint = (n: number) => session(right(n), { mode: 'sprint' });
+      expect(ids(play(INITIAL_STATE, '2026-12-01', sprint(14)))).not.toContain('sprint_15');
+      expect(ids(play(INITIAL_STATE, '2026-12-01', sprint(15)))).toContain('sprint_15');
+      expect(ids(play(INITIAL_STATE, '2026-12-01', sprint(25)))).toContain('sprint_25');
+    });
+
+    it('daily_goal when the goal is reached', () => {
+      expect(ids(play(INITIAL_STATE, '2026-12-01', session(right(20))))).toContain('daily_goal');
+    });
+
+    it('streak_3 / streak_7', () => {
+      const at = (streak: number) =>
+        ids(play({ ...INITIAL_STATE, lastActiveDay: '2026-12-01', streak }, '2026-12-02'));
+      expect(at(2)).toContain('streak_3');
+      expect(at(6)).toContain('streak_7');
+    });
+
+    it('correct_100 / correct_500: total right answers', () => {
+      expect(ids(play({ ...INITIAL_STATE, totalCorrect: 99 }, '2026-12-01'))).toContain(
+        'correct_100',
+      );
+      expect(ids(play({ ...INITIAL_STATE, totalCorrect: 499 }, '2026-12-01'))).toContain(
+        'correct_500',
       );
     });
 
-    it('full_test after a full test', () => {
-      const r = play(
-        INITIAL_STATE,
-        '2026-12-01',
-        session([ok()], { mode: 'full_test', total: 20 }),
-      );
-      expect(r.reward.newMedals.map((m) => m.id)).toContain('full_test');
+    it('hard_10: 10 right answers at difficulty 3, over time', () => {
+      const first = play(INITIAL_STATE, '2026-12-01', session(right(6, 3)));
+      expect(ids(first)).not.toContain('hard_10');
+      expect(ids(play(first.state, '2026-12-01', session(right(4, 3))))).toContain('hard_10');
+      expect(ids(play(first.state, '2026-12-01', session(right(4, 2))))).not.toContain('hard_10');
     });
 
-    it('streak_7 on the 7th day', () => {
-      const r = play({ ...INITIAL_STATE, lastActiveDay: '2026-12-01', streak: 6 }, '2026-12-02');
-      expect(r.reward.newMedals.map((m) => m.id)).toContain('streak_7');
+    it('all_round: 80 % in every category on a full test', () => {
+      expect(
+        ids(
+          play(
+            INITIAL_STATE,
+            '2026-12-01',
+            fullTest({ sequence: 4, verbal: 4, numeric: 5, deduction: 4 }),
+          ),
+        ),
+      ).toContain('all_round');
+      expect(
+        ids(
+          play(
+            INITIAL_STATE,
+            '2026-12-01',
+            fullTest({ sequence: 5, verbal: 3, numeric: 5, deduction: 5 }),
+          ),
+        ),
+      ).not.toContain('all_round');
     });
+
+    it('level_5 when level 5 is reached', () => {
+      expect(ids(play({ ...INITIAL_STATE, xp: 999 }, '2026-12-01'))).toContain('level_5');
+    });
+  });
+});
+
+describe('level titles (final)', () => {
+  it('Débutant … Esprit brillant', () => {
+    expect(Array.from({ length: 10 }, (_, n) => levelFor(50 * (n + 1) * n).title)).toEqual([
+      'Débutant',
+      'Curieux',
+      'Apprenti',
+      'Candidat',
+      'Candidat solide',
+      'Analyste',
+      'Stratège',
+      'Expert',
+      'Maître du raisonnement',
+      'Esprit brillant',
+    ]);
   });
 });

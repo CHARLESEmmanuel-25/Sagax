@@ -53,19 +53,19 @@ export type CategoryScore = { category: Category; correct: number; total: number
 
 export type MedalId =
   | 'first_step'
-  | 'streak_3'
-  | 'streak_7'
-  | 'streak_30'
-  | 'perfect_1'
-  | 'perfect_10'
+  | 'combo_5'
+  | 'combo_10'
+  | 'perfect'
   | 'sprint_15'
   | 'sprint_25'
-  | 'goal_7'
-  | 'goal_30'
+  | 'daily_goal'
+  | 'streak_3'
+  | 'streak_7'
   | 'correct_100'
-  | 'correct_1000'
-  | 'all_categories'
-  | 'full_test';
+  | 'correct_500'
+  | 'hard_10'
+  | 'all_round'
+  | 'level_5';
 
 export type Medal = { id: MedalId; title: string };
 
@@ -114,7 +114,14 @@ export type EngagementView = {
 };
 
 /** GET /api/me/entitlements?timezone=… */
-export type Entitlements = { premium: boolean; fullTestsLeft: number | null };
+export type Entitlements = {
+  premium: boolean;
+  trial: boolean;
+  /** End of the current or last paid period. */
+  premiumUntil: string | null;
+  /** null = unlimited (Premium). */
+  fullTestsLeft: number | null;
+};
 
 // --- Progress ---
 

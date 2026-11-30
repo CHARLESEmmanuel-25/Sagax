@@ -8,7 +8,8 @@ import { viewState } from './view.ts';
 
 /** Engagement reacts to game events; game then asks for the reward through getReward. */
 export function createEngagement(store: EngagementStore) {
-  const load = async (userId: string) => (await store.getState(userId)) ?? INITIAL_STATE;
+  // A state stored before a field existed gets that field's default.
+  const load = async (userId: string) => ({ ...INITIAL_STATE, ...(await store.getState(userId)) });
 
   const subscribe: Subscriber = (bus, tracer) => {
     bus.subscribe('session.completed', async (event) => {

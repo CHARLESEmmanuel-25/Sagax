@@ -13,11 +13,10 @@ export type EngagementState = {
   goalCorrect: number;
   goalDays: number;
   sessions: number;
-  perfectSessions: number;
-  fullTests: number;
   totalCorrect: number;
+  /** Right answers at difficulty 3, all time (hard_10). */
+  hardCorrect: number;
   bestSprint: number;
-  categories: Category[];
   medals: MedalId[];
 };
 
@@ -30,11 +29,9 @@ export const INITIAL_STATE: EngagementState = {
   goalCorrect: 0,
   goalDays: 0,
   sessions: 0,
-  perfectSessions: 0,
-  fullTests: 0,
   totalCorrect: 0,
+  hardCorrect: 0,
   bestSprint: 0,
-  categories: [],
   medals: [],
 };
 
@@ -46,7 +43,13 @@ export type AnsweredQuestion = {
 };
 
 /** answers: in the order they were given; total: questions in the session. */
-export type SessionInput = { mode: Mode; total: number; answers: AnsweredQuestion[] };
+export type SessionInput = {
+  mode: Mode;
+  total: number;
+  answers: AnsweredQuestion[];
+  /** Questions per category in the session (sprint: answered ones). */
+  categoryTotals: Partial<Record<Category, number>>;
+};
 
 export const DAILY_GOAL = 20;
 export const CURIOSITY_XP = 2;
@@ -71,17 +74,16 @@ export function answerXp(answers: Omit<AnsweredQuestion, 'category'>[]): number 
   return xp;
 }
 
-// Placeholder titles between the two given by the spec (« Débutant » … « Esprit brillant »).
 const LEVEL_TITLES = [
   'Débutant',
   'Curieux',
   'Apprenti',
-  'Appliqué',
-  'Méthodique',
-  'Affûté',
+  'Candidat',
+  'Candidat solide',
+  'Analyste',
   'Stratège',
   'Expert',
-  'Virtuose',
+  'Maître du raisonnement',
   'Esprit brillant',
 ];
 const threshold = (n: number) => 50 * n * (n - 1);
@@ -97,27 +99,54 @@ export function levelFor(xp: number) {
   };
 }
 
-// Placeholder list: the spec gives 14 medals in these families, without the exact list.
-export const MEDALS: (Medal & { earned: (s: EngagementState) => boolean })[] = [
+/** What a medal looks at: the state after the session, and the session itself. */
+type SessionFacts = SessionInput & { correct: number; bestCombo: number };
+
+const PERFECT_MIN_QUESTIONS = 10;
+const ALL_ROUND_RATE = 0.8;
+
+const allRound = (x: SessionFacts) =>
+  x.mode === 'full_test' &&
+  CATEGORIES.every((c) => {
+    const total = x.categoryTotals[c] ?? 0;
+    const right = x.answers.filter((a) => a.correct && a.category === c).length;
+    return total > 0 && right / total >= ALL_ROUND_RATE;
+  });
+
+export const MEDALS: (Medal & { earned: (s: EngagementState, x: SessionFacts) => boolean })[] = [
   { id: 'first_step', title: 'Premier pas', earned: (s) => s.sessions >= 1 },
-  { id: 'streak_3', title: '3 jours de suite', earned: (s) => s.streak >= 3 },
-  { id: 'streak_7', title: 'Une semaine de suite', earned: (s) => s.streak >= 7 },
-  { id: 'streak_30', title: 'Un mois de suite', earned: (s) => s.streak >= 30 },
-  { id: 'perfect_1', title: 'Sans-faute', earned: (s) => s.perfectSessions >= 1 },
-  { id: 'perfect_10', title: 'Perfectionniste', earned: (s) => s.perfectSessions >= 10 },
-  { id: 'sprint_15', title: 'Éclair', earned: (s) => s.bestSprint >= 15 },
-  { id: 'sprint_25', title: 'Foudre', earned: (s) => s.bestSprint >= 25 },
-  { id: 'goal_7', title: 'Régulier', earned: (s) => s.goalDays >= 7 },
-  { id: 'goal_30', title: 'Assidu', earned: (s) => s.goalDays >= 30 },
-  { id: 'correct_100', title: 'Centurion', earned: (s) => s.totalCorrect >= 100 },
-  { id: 'correct_1000', title: 'Millier', earned: (s) => s.totalCorrect >= 1000 },
+  { id: 'combo_5', title: 'En rythme', earned: (_, x) => x.bestCombo >= 5 },
+  { id: 'combo_10', title: 'Inarrêtable', earned: (_, x) => x.bestCombo >= 10 },
   {
-    id: 'all_categories',
-    title: 'Touche-à-tout',
-    earned: (s) => s.categories.length === CATEGORIES.length,
+    id: 'perfect',
+    title: 'Sans faute',
+    earned: (_, x) =>
+      (x.mode === 'full_test' || x.mode === 'training') &&
+      x.total >= PERFECT_MIN_QUESTIONS &&
+      x.correct === x.total,
   },
-  { id: 'full_test', title: 'Prêt pour le jour J', earned: (s) => s.fullTests >= 1 },
+  { id: 'sprint_15', title: 'Éclair', earned: (_, x) => x.mode === 'sprint' && x.correct >= 15 },
+  { id: 'sprint_25', title: 'Foudre', earned: (_, x) => x.mode === 'sprint' && x.correct >= 25 },
+  { id: 'daily_goal', title: 'Objectif tenu', earned: (s) => s.goalDays >= 1 },
+  { id: 'streak_3', title: 'Régulier', earned: (s) => s.streak >= 3 },
+  { id: 'streak_7', title: 'Une semaine', earned: (s) => s.streak >= 7 },
+  { id: 'correct_100', title: 'Centurion', earned: (s) => s.totalCorrect >= 100 },
+  { id: 'correct_500', title: 'Marathonien', earned: (s) => s.totalCorrect >= 500 },
+  { id: 'hard_10', title: 'Haut niveau', earned: (s) => s.hardCorrect >= 10 },
+  { id: 'all_round', title: 'Polyvalent', earned: (_, x) => allRound(x) },
+  { id: 'level_5', title: 'Niveau 5', earned: (s) => levelFor(s.xp).level >= 5 },
 ];
+
+/** Longest run of right answers in the session. */
+function bestCombo(answers: AnsweredQuestion[]): number {
+  let best = 0;
+  let run = 0;
+  for (const a of answers) {
+    run = a.correct ? run + 1 : 0;
+    best = Math.max(best, run);
+  }
+  return best;
+}
 
 function nextStreak(s: EngagementState, day: string) {
   if (s.lastActiveDay === null)
@@ -170,16 +199,13 @@ export function applySession(
     goalCorrect,
     goalDays: before.goalDays + (goalJustReached ? 1 : 0),
     sessions: before.sessions + 1,
-    perfectSessions: before.perfectSessions + (perfect ? 1 : 0),
-    fullTests: before.fullTests + (input.mode === 'full_test' ? 1 : 0),
     totalCorrect: before.totalCorrect + correct,
+    hardCorrect:
+      before.hardCorrect + input.answers.filter((a) => a.correct && a.difficulty === 3).length,
     bestSprint: newRecord ? correct : before.bestSprint,
-    categories: CATEGORIES.filter(
-      (c) =>
-        before.categories.includes(c) || input.answers.some((a) => a.correct && a.category === c),
-    ),
   };
-  const newMedals = MEDALS.filter((m) => !before.medals.includes(m.id) && m.earned(updated));
+  const facts: SessionFacts = { ...input, correct, bestCombo: bestCombo(input.answers) };
+  const newMedals = MEDALS.filter((m) => !before.medals.includes(m.id) && m.earned(updated, facts));
   const state = { ...updated, medals: [...before.medals, ...newMedals.map((m) => m.id)] };
   const level = levelFor(state.xp);
 

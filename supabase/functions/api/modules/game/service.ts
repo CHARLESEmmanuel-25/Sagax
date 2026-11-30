@@ -116,6 +116,7 @@ export async function completeSession(
     completedAt,
     timezone,
     total,
+    categoryTotals: Object.fromEntries(byCategory.map((c) => [c.category, c.total])),
     answers: graded.map((g) => ({
       category: g.question.category,
       difficulty: g.question.difficulty,

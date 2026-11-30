@@ -28,6 +28,7 @@ function setup() {
     entitlementsStore: createMemoryEntitlementsStore(),
     progressStore: createMemoryProgressStore(),
     rng: seededRng(5),
+    revenueCatWebhookAuth: 'Bearer rc-secret',
   });
   return { app, auth, profiles, records: adapter.records };
 }
@@ -161,7 +162,7 @@ describe('sessions (UC03: daily session)', () => {
     expect(summary.reward.streak.days).toBe(1);
     expect(summary.reward.dailyGoal).toMatchObject({ correct: 10, target: 20 });
     expect(summary.reward.newMedals.map((m) => m.id)).toEqual(
-      expect.arrayContaining(['first_step', 'perfect_1']),
+      expect.arrayContaining(['first_step', 'combo_5', 'combo_10']),
     );
     expect(records).toContainEqual(
       expect.objectContaining({ kind: 'span', name: 'event:session.completed', ok: true }),
@@ -355,5 +356,70 @@ describe('error logging', () => {
     expect(records).toContainEqual(
       expect.objectContaining({ kind: 'error', message: 'auth down' }),
     );
+  });
+});
+
+describe('POST /api/webhooks/revenuecat', () => {
+  const USER = '6f1c2d3e-4b5a-4c6d-8e7f-901234567890';
+  const hook = (body: unknown, auth = 'Bearer rc-secret') => ({
+    method: 'POST',
+    headers: { authorization: auth, 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const rc = (type: string, period_type: string, expiresIso: string, atIso: string) => ({
+    api_version: '1.0',
+    event: {
+      type,
+      app_user_id: USER,
+      period_type,
+      expiration_at_ms: Date.parse(expiresIso),
+      event_timestamp_ms: Date.parse(atIso),
+    },
+  });
+
+  it('wrong secret: 401; no secret configured: 401', async () => {
+    const { app } = setup();
+    expect((await app.request('/api/webhooks/revenuecat', hook({}, 'Bearer nope'))).status).toBe(
+      401,
+    );
+    expect((await app.request('/api/webhooks/revenuecat', hook({}, ''))).status).toBe(401);
+  });
+
+  it('trial → Premium for the player; expiration → back to free', async () => {
+    const { app, auth } = setup();
+    auth.addUser({ id: USER, isAnonymous: false, providers: ['apple'] });
+    const me = async () =>
+      (await (
+        await app.request('/api/me/entitlements', { headers: bearer(`token-${USER}`) })
+      ).json()) as Entitlements;
+
+    const trial = await app.request(
+      '/api/webhooks/revenuecat',
+      hook(rc('INITIAL_PURCHASE', 'TRIAL', '2099-01-01T00:00:00Z', '2026-11-01T00:00:00Z')),
+    );
+    expect(trial.status).toBe(200);
+    expect(await trial.json()).toEqual({ status: 'applied' });
+    expect(await me()).toMatchObject({ premium: true, trial: true, fullTestsLeft: null });
+
+    await app.request(
+      '/api/webhooks/revenuecat',
+      hook(rc('EXPIRATION', 'TRIAL', '2026-11-08T00:00:00Z', '2026-11-08T00:00:00Z')),
+    );
+    expect(await me()).toMatchObject({ premium: false, trial: false, fullTestsLeft: 1 });
+  });
+
+  it('ignored events still answer 200 (no retry from RevenueCat)', async () => {
+    const { app } = setup();
+    const res = await app.request(
+      '/api/webhooks/revenuecat',
+      hook({ api_version: '1.0', event: { type: 'TEST', app_user_id: USER } }),
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ status: 'ignored', reason: 'test_event' });
+  });
+
+  it('malformed body: 400', async () => {
+    const { app } = setup();
+    expect((await app.request('/api/webhooks/revenuecat', hook({ nope: 1 }))).status).toBe(400);
   });
 });

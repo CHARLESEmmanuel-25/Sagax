@@ -5,11 +5,6 @@ import type { EntitlementsStore } from './types.ts';
 
 export const FREE_FULL_TESTS_PER_WEEK = 1;
 
-const isPremium = async (store: EntitlementsStore, userId: string, now: Date) => {
-  const until = await store.getPremiumUntil(userId);
-  return until !== null && Date.parse(until) > now.getTime();
-};
-
 const weekOf = (now: Date, timezone: string) => isoWeek(localDay(now.toISOString(), timezone));
 
 export async function getEntitlements(
@@ -18,9 +13,17 @@ export async function getEntitlements(
   now: Date,
   timezone: string,
 ): Promise<Entitlements> {
-  if (await isPremium(store, userId, now)) return { premium: true, fullTestsLeft: null };
+  const p = await store.getPremium(userId);
+  if (p && Date.parse(p.premiumUntil) > now.getTime()) {
+    return { premium: true, trial: p.isTrial, premiumUntil: p.premiumUntil, fullTestsLeft: null };
+  }
   const used = await store.getFullTestsUsed(userId, weekOf(now, timezone));
-  return { premium: false, fullTestsLeft: Math.max(0, FREE_FULL_TESTS_PER_WEEK - used) };
+  return {
+    premium: false,
+    trial: false,
+    premiumUntil: p?.premiumUntil ?? null,
+    fullTestsLeft: Math.max(0, FREE_FULL_TESTS_PER_WEEK - used),
+  };
 }
 
 /** Counted when the test starts: a test abandoned halfway still counts. */

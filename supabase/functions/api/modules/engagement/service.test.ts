@@ -12,6 +12,7 @@ const completed = (sessionId: string, correct: number): AppEvent => ({
   completedAt: '2026-12-01T09:00:00.000Z',
   timezone: 'Europe/Paris',
   total: correct,
+  categoryTotals: {},
   answers: Array.from({ length: correct }, () => ({
     category: 'numeric' as const,
     difficulty: 1 as const,

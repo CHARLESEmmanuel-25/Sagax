@@ -38,13 +38,17 @@ type Deps = IdentityDeps & {
   engagementStore: EngagementStore;
   entitlementsStore: EntitlementsStore;
   progressStore: ProgressStore;
+  revenueCatWebhookAuth?: string;
   rng?: Rng;
 };
 
 export function createApp(deps: Deps) {
   const identity = createIdentityHttp(deps);
   const engagement = createEngagement(deps.engagementStore);
-  const entitlements = createEntitlements(deps.entitlementsStore);
+  const entitlements = createEntitlements(
+    deps.entitlementsStore,
+    deps.revenueCatWebhookAuth ? { revenueCatWebhookAuth: deps.revenueCatWebhookAuth } : {},
+  );
   const progress = createProgressHttp({
     store: deps.progressStore,
     getEngagement: engagement.getView,
@@ -64,6 +68,7 @@ export function createApp(deps: Deps) {
   app.notFound(handleNotFound);
 
   app.get('/health', (c) => c.json<HealthResponse>({ status: 'ok' }));
+  app.post('/webhooks/revenuecat', entitlements.revenueCatWebhook);
 
   app.get('/me', identity.requireUser, identity.getMe);
   app.post('/me/link', identity.requireUser, identity.link);
@@ -101,6 +106,9 @@ if (typeof Deno !== 'undefined') {
       engagementStore: createSupabaseEngagementStore(supabase),
       entitlementsStore: createSupabaseEntitlementsStore(supabase),
       progressStore: createSupabaseProgressStore(supabase),
+      ...(config.revenueCatWebhookAuth
+        ? { revenueCatWebhookAuth: config.revenueCatWebhookAuth }
+        : {}),
     }).fetch,
   );
 }

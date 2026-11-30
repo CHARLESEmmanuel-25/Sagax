@@ -42,6 +42,7 @@ function setup(premium = false) {
       completedAt: now.toISOString(),
       timezone: tz,
       total: correct.length,
+      categoryTotals: {},
       answers: correct.map((c) => ({
         category: 'verbal',
         difficulty: 3,

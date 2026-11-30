@@ -68,3 +68,11 @@
 - [x] Tests par module + bout en bout
 
 ⏸
+
+## 8. Vraie base, valeurs définitives, RevenueCat
+
+- [ ] Base de test : Supabase local si Docker répond, sinon projet cloud « sagax-dev » (clés dans .env, jamais commitées) ; migrations appliquées et adaptateurs Supabase testés
+- [x] rules.ts : 10 titres de niveau et 14 médailles définitifs
+- [x] Webhook RevenueCat (secret partagé) → entitlements_premium (actif, essai, expiration) ; pas de vérification StoreKit côté back
+
+⏸

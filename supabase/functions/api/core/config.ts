@@ -6,6 +6,8 @@ export type Config = {
   logLevel: (typeof LOG_LEVELS)[number];
   supabaseUrl: string;
   serviceRoleKey: string;
+  /** Exact Authorization header RevenueCat sends; webhook refused when unset. */
+  revenueCatWebhookAuth?: string;
 };
 
 export function loadConfig(env: (key: string) => string | undefined): Config {
@@ -23,5 +25,8 @@ export function loadConfig(env: (key: string) => string | undefined): Config {
     // Both are injected automatically by Supabase in Edge Functions.
     supabaseUrl: required('SUPABASE_URL'),
     serviceRoleKey: required('SUPABASE_SERVICE_ROLE_KEY'),
+    ...(env('REVENUECAT_WEBHOOK_AUTH')
+      ? { revenueCatWebhookAuth: env('REVENUECAT_WEBHOOK_AUTH')! }
+      : {}),
   };
 }
