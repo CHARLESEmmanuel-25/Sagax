@@ -1,0 +1,8 @@
+{
+  "name": "@sagax/api",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@sagax/shared": "*"
+  }
+}

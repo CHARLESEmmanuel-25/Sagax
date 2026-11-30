@@ -1,0 +1,5 @@
+{
+  "imports": {
+    "@sagax/shared": "../../../packages/shared/src/index.ts"
+  }
+}

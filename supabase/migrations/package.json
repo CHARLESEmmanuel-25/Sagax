@@ -1,0 +1,5 @@
+{
+  "name": "@sagax/migrations",
+  "private": true,
+  "description": "Versioned SQL migrations (applied by the Supabase CLI)."
+}
