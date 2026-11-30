@@ -1,0 +1,30 @@
+import type {
+  CompleteSessionRequest,
+  CreateSessionRequest,
+  CreateSessionResponse,
+  EngagementView,
+  Entitlements,
+  ExplanationReadResponse,
+  Profile,
+  Readiness,
+  SessionSummary,
+  TestDateRequest,
+  TestDateResponse,
+} from '@sagax/shared';
+
+/** The back as the app sees it. The time zone is added by the client, not by screens. */
+export interface SagaxApi {
+  getMe(): Promise<Profile>;
+  linkAccount(): Promise<Profile>;
+  deleteAccount(): Promise<void>;
+  getEngagement(): Promise<EngagementView>;
+  getEntitlements(): Promise<Entitlements>;
+  getReadiness(): Promise<Readiness>;
+  setTestDate(request: Omit<TestDateRequest, 'timezone'>): Promise<TestDateResponse>;
+  startSession(request: Omit<CreateSessionRequest, 'timezone'>): Promise<CreateSessionResponse>;
+  completeSession(
+    sessionId: string,
+    request: Omit<CompleteSessionRequest, 'timezone'>,
+  ): Promise<SessionSummary>;
+  readExplanation(sessionId: string, questionId: string): Promise<ExplanationReadResponse>;
+}

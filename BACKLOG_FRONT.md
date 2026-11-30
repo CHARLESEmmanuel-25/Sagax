@@ -13,10 +13,10 @@ Règles : charte du README (bleu #3366f0, or #ffbf1f, violet #a174ff, jamais de 
 
 ## 2. api
 
-- [ ] Interface typée avec @sagax/shared, une méthode par route utilisée
-- [ ] Implémentation HTTP (EXPO_PUBLIC_API_URL) : jeton Bearer, erreurs typées (account_required, quota_exceeded…)
-- [ ] Fausse API locale en mémoire, même interface
-- [ ] Choix par EXPO_PUBLIC_API_MODE (http | fake)
+- [x] Interface typée avec @sagax/shared, une méthode par route utilisée
+- [x] Implémentation HTTP (EXPO_PUBLIC_API_URL) : jeton Bearer, erreurs typées (account_required, quota_exceeded…)
+- [x] Fausse API locale en mémoire, même interface
+- [x] Choix par EXPO_PUBLIC_API_MODE (http | fake)
 
 ⏸
 
