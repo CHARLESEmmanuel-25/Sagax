@@ -10,7 +10,7 @@
       "supportsTablet": true,
       "bundleIdentifier": "app.sagax.mobile"
     },
-    "plugins": ["expo-router", "expo-status-bar", "expo-secure-store"],
+    "plugins": ["expo-router", "expo-status-bar", "expo-secure-store", "expo-font"],
     "experiments": {
       "typedRoutes": true
     }

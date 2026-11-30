@@ -1,0 +1,138 @@
+// Game run on the device: local right/wrong against the answer sent by the back.
+// No scoring here: XP, levels and medals come from the back's summary.
+import type { CompleteSessionRequest, CreateSessionResponse, Mode, Question } from '@sagax/shared';
+
+export type Feedback = {
+  questionId: string;
+  choiceIndex: number;
+  correct: boolean;
+  rightIndex: number;
+};
+
+export type Run = {
+  sessionId: string;
+  mode: Mode;
+  questions: Question[];
+  index: number;
+  answers: { questionId: string; choiceIndex: number; timeMs: number; correct: boolean }[];
+  /** Answer to the current question, until next(). */
+  last: Feedback | null;
+  correct: number;
+  /** Right answers in a row (display only). */
+  combo: number;
+  finished: boolean;
+};
+
+export const isCorrect = (question: Question, choiceIndex: number) =>
+  choiceIndex === question.answerIndex;
+
+export const startRun = (s: CreateSessionResponse): Run => ({
+  sessionId: s.sessionId,
+  mode: s.mode,
+  questions: s.questions,
+  index: 0,
+  answers: [],
+  last: null,
+  correct: 0,
+  combo: 0,
+  finished: s.questions.length === 0,
+});
+
+export const currentQuestion = (run: Run): Question | undefined => run.questions[run.index];
+
+export function answer(run: Run, choiceIndex: number, timeMs: number): Run {
+  const question = currentQuestion(run);
+  if (!question || run.last || run.finished) throw new Error('No question waiting for an answer');
+  const correct = isCorrect(question, choiceIndex);
+  return {
+    ...run,
+    answers: [...run.answers, { questionId: question.id, choiceIndex, timeMs, correct }],
+    last: { questionId: question.id, choiceIndex, correct, rightIndex: question.answerIndex },
+    correct: run.correct + (correct ? 1 : 0),
+    combo: correct ? run.combo + 1 : 0,
+  };
+}
+
+export function next(run: Run): Run {
+  const index = run.index + 1;
+  return { ...run, index, last: null, finished: index >= run.questions.length };
+}
+
+/** Time is up (sprint, full test): unanswered questions are simply not sent. */
+export const finish = (run: Run): Run => ({ ...run, last: null, finished: true });
+
+export const toCompleteRequest = (run: Run): Omit<CompleteSessionRequest, 'timezone'> => ({
+  answers: run.answers.map(({ questionId, choiceIndex, timeMs }) => ({
+    questionId,
+    choiceIndex,
+    timeMs,
+  })),
+});
+
+/** Same thresholds as the back multiplier (×1,5 from 3, ×2 from 5, ×3 from 10), for display. */
+export function comboLabel(combo: number): string {
+  const multiplier = combo >= 10 ? '×3' : combo >= 5 ? '×2' : combo >= 3 ? '×1,5' : null;
+  return multiplier ? `SÉRIE ${combo} · ${multiplier}` : `SÉRIE ${combo}`;
+}
+
+export type ModeRules = {
+  title: string;
+  /** Show right/wrong after each answer. */
+  feedback: boolean;
+  /** Violet « Oups » panel with the tip after a mistake. */
+  oupsPanel: boolean;
+  /** null = no chrono. */
+  timeLimitS: number | null;
+  hint: string | null;
+};
+
+export function modeRules(mode: Mode): ModeRules {
+  switch (mode) {
+    case 'placement':
+      return {
+        title: 'Test de positionnement',
+        feedback: false,
+        oupsPanel: false,
+        timeLimitS: null,
+        hint: '6 questions pour régler la difficulté de départ. Pas de chrono.',
+      };
+    case 'daily':
+      return {
+        title: 'Séance du jour',
+        feedback: true,
+        oupsPanel: true,
+        timeLimitS: null,
+        hint: null,
+      };
+    case 'training':
+      return {
+        title: 'Entraînement',
+        feedback: true,
+        oupsPanel: true,
+        timeLimitS: null,
+        hint: null,
+      };
+    case 'sprint':
+      return {
+        title: 'Sprint 60 s',
+        feedback: true,
+        oupsPanel: false,
+        timeLimitS: 60,
+        hint: "Pas d'explication pendant le sprint : la correction arrive à la fin.",
+      };
+    case 'full_test':
+      return {
+        title: 'Test complet',
+        feedback: false,
+        oupsPanel: false,
+        timeLimitS: 15 * 60,
+        hint: 'Conditions réelles : 20 questions, 15 min, correction à la fin.',
+      };
+  }
+}
+
+export const INVITE = 'Voir mes explications (gratuit)';
+
+/** Explanations are blurred for anonymous players (README), visible once registered. */
+export const explanationAccess = (isAnonymous: boolean) =>
+  isAnonymous ? { visible: false, invite: INVITE } : { visible: true, invite: null };

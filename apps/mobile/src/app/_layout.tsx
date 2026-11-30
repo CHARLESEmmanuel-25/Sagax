@@ -2,7 +2,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, spacing } from '../modules/ui/index.ts';
+import { colors, spacing, useAppFonts } from '../modules/ui/index.ts';
 import { services, ServicesProvider } from '../services-context.tsx';
 
 type Status = 'starting' | 'ready' | 'failed';
@@ -10,6 +10,7 @@ type Status = 'starting' | 'ready' | 'failed';
 /** First launch: anonymous Supabase profile before any screen talks to the back. */
 export default function RootLayout() {
   const [status, setStatus] = useState<Status>('starting');
+  const fontsLoaded = useAppFonts();
 
   const start = useCallback(() => {
     setStatus('starting');
@@ -28,11 +29,11 @@ export default function RootLayout() {
   return (
     <ServicesProvider>
       <StatusBar style="dark" />
-      {status === 'ready' ? (
+      {status === 'ready' && fontsLoaded ? (
         <Stack screenOptions={{ headerShown: false }} />
       ) : (
         <View style={styles.center}>
-          {status === 'starting' ? (
+          {status !== 'failed' ? (
             <>
               <ActivityIndicator color={colors.blue} />
               <Text style={styles.text}>Sax se réveille…</Text>

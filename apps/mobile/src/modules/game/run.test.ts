@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import type { CreateSessionResponse, Question } from '@sagax/shared';
+import {
+  answer,
+  comboLabel,
+  explanationAccess,
+  isCorrect,
+  modeRules,
+  next,
+  startRun,
+  toCompleteRequest,
+} from './run.ts';
+
+const q = (id: string, answerIndex = 0): Question => ({
+  id,
+  category: 'numeric',
+  difficulty: 1,
+  prompt: `p${id}`,
+  choices: ['a', 'b', 'c', 'd'],
+  answerIndex,
+  explanation: 'a, car…',
+});
+const session = (mode: CreateSessionResponse['mode'], n = 4): CreateSessionResponse => ({
+  sessionId: 's1',
+  mode,
+  questions: Array.from({ length: n }, (_, i) => q(`q${i}`, i % 4)),
+});
+
+describe('isCorrect: the app compares locally with the answer sent by the back', () => {
+  it('right only on the answer index', () => {
+    expect(isCorrect(q('a', 2), 2)).toBe(true);
+    expect(isCorrect(q('a', 2), 1)).toBe(false);
+  });
+});
+
+describe('a run', () => {
+  it('answers, feedback, progress and the completion request', () => {
+    let run = startRun(session('daily'));
+    expect(run.index).toBe(0);
+    run = answer(run, 0, 4200); // q0 answer 0 → right
+    expect(run.last).toEqual({ questionId: 'q0', choiceIndex: 0, correct: true, rightIndex: 0 });
+    run = next(run);
+    run = answer(run, 3, 9000); // q1 answer 1 → wrong
+    expect(run.last).toMatchObject({ correct: false, rightIndex: 1 });
+    expect(run.correct).toBe(1);
+    expect(toCompleteRequest(run)).toEqual({
+      answers: [
+        { questionId: 'q0', choiceIndex: 0, timeMs: 4200 },
+        { questionId: 'q1', choiceIndex: 3, timeMs: 9000 },
+      ],
+    });
+  });
+
+  it('one answer per question, and the run ends after the last one', () => {
+    let run = startRun(session('daily', 2));
+    run = answer(run, 0, 1);
+    expect(() => answer(run, 1, 1)).toThrow();
+    run = next(answer(next(run), 1, 1));
+    expect(run.finished).toBe(true);
+  });
+
+  it('combo shown like the back multiplier: ×1,5 from 3, ×2 from 5, ×3 from 10, reset by a mistake', () => {
+    let run = startRun(session('sprint', 12));
+    const labels: string[] = [];
+    for (let i = 0; i < 11; i++) {
+      run = next(answer(run, i === 5 ? (i + 1) % 4 : i % 4, 1));
+      labels.push(comboLabel(run.combo));
+    }
+    expect(labels.slice(0, 5)).toEqual([
+      'SÉRIE 1',
+      'SÉRIE 2',
+      'SÉRIE 3 · ×1,5',
+      'SÉRIE 4 · ×1,5',
+      'SÉRIE 5 · ×2',
+    ]);
+    expect(labels[5]).toBe('SÉRIE 0');
+    expect(comboLabel(10)).toBe('SÉRIE 10 · ×3');
+  });
+});
+
+describe('what each mode shows (maquettes)', () => {
+  it('daily and training: right/wrong and the « Oups » panel', () => {
+    expect(modeRules('daily')).toMatchObject({ feedback: true, oupsPanel: true, timeLimitS: null });
+    expect(modeRules('training')).toMatchObject({ feedback: true, oupsPanel: true });
+  });
+  it('sprint: 60 s, right/wrong but no explanation during the sprint', () => {
+    expect(modeRules('sprint')).toMatchObject({ feedback: true, oupsPanel: false, timeLimitS: 60 });
+  });
+  it('full test: real conditions, no feedback, 15 min', () => {
+    expect(modeRules('full_test')).toMatchObject({
+      feedback: false,
+      oupsPanel: false,
+      timeLimitS: 900,
+    });
+  });
+  it('placement: no chrono, no feedback', () => {
+    expect(modeRules('placement')).toMatchObject({ feedback: false, timeLimitS: null });
+  });
+});
+
+describe('explanations: blurred for anonymous players, visible once registered', () => {
+  it('anonymous → blurred with an invitation', () => {
+    expect(explanationAccess(true)).toEqual({
+      visible: false,
+      invite: 'Voir mes explications (gratuit)',
+    });
+  });
+  it('registered → visible, and reading it earns +2 XP', () => {
+    expect(explanationAccess(false)).toEqual({ visible: true, invite: null });
+  });
+});

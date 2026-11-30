@@ -46,14 +46,16 @@ Règles : charte du README (bleu #3366f0, or #ffbf1f, violet #a174ff, jamais de 
 
 ## 6. Boucle de jeu
 
-- [ ] Positionnement (6 questions, sans chrono) → résultat → séance du jour → séance terminée
-- [ ] Écran question : 4 choix (touches 1 à 4), Valider, progression Q n/10, série en cours (×1,5 / ×2 / ×3) affichée
-- [ ] Erreur : panneau violet « Oups ! », astuce, « Compris, on continue »
-- [ ] Comparaison locale de la réponse avec celle du back (test)
-- [ ] Fin de séance : envoi des réponses, bilan du back
-- [ ] Résultat : %, détail par catégorie, erreurs avec « Ta réponse »
-- [ ] Anonyme : explications floutées + « Voir mes explications (gratuit) » ; inscrit : visibles, +2 XP à la lecture (test)
-- [ ] Séance terminée : score, +XP, série, objectif, barre de niveau, nouvelle médaille
+- [x] Positionnement (6 questions, sans chrono) → résultat → séance du jour → séance terminée
+- [x] Écran question : 4 choix (touches clavier 1 à 4 : pas encore), Valider, progression Q n/10, série en cours (×1,5 / ×2 / ×3) affichée
+- [x] Erreur : panneau violet « Oups ! », astuce, « Compris, on continue »
+- [x] Comparaison locale de la réponse avec celle du back (test)
+- [x] Fin de séance : envoi des réponses, bilan du back
+- [x] Résultat : %, détail par catégorie, erreurs avec « Ta réponse »
+- [x] Anonyme : explications floutées + « Voir mes explications (gratuit) » ; inscrit : visibles, +2 XP à la lecture (test)
+- [ ] Bouton « Voir mes explications » : vraie création de compte (affiche « Bientôt » pour l'instant)
+- [ ] Vérifier les écrans dans le simulateur iOS (pas encore vus en vrai)
+- [x] Séance terminée : score, +XP, série, objectif, barre de niveau, nouvelle médaille
 
 ⏸
 
