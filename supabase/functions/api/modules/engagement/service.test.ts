@@ -45,3 +45,29 @@ describe('engagement on session.completed', () => {
     );
   });
 });
+
+describe('engagement on explanation.read', () => {
+  it('+2 XP', async () => {
+    const store = createMemoryEngagementStore();
+    const engagement = createEngagement(store);
+    const bus = createEventBus();
+    engagement.subscribe(bus, createMemoryTracer().tracer);
+
+    await bus.publish({
+      type: 'explanation.read',
+      userId: 'u1',
+      sessionId: 's1',
+      questionId: 'q1',
+    });
+    await bus.publish({
+      type: 'explanation.read',
+      userId: 'u1',
+      sessionId: 's1',
+      questionId: 'q2',
+    });
+
+    expect(
+      (await engagement.getView('u1', 'Europe/Paris', new Date('2026-12-01T09:00:00Z'))).xp,
+    ).toBe(4);
+  });
+});

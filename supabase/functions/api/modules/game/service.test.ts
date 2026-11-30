@@ -3,7 +3,8 @@ import type { AnswerInput, Question } from '@sagax/shared';
 import { createEventBus, type AppEvent } from '../../core/events.ts';
 import { seededRng } from '../questions/index.ts';
 import { createMemoryTracer } from '../tracer/index.ts';
-import { completeSession, startSession } from './service.ts';
+import { AppError } from '../../core/errors.ts';
+import { completeSession, readExplanation, startSession } from './service.ts';
 import { createMemoryGameStore } from './testing.ts';
 import type { GameContext } from './types.ts';
 
@@ -123,6 +124,77 @@ describe('completeSession', () => {
     ).rejects.toMatchObject({ code: 'invalid_input' });
     await expect(completeSession(ctx, 'u1', sessionId, [a, a], 'UTC')).rejects.toMatchObject({
       code: 'invalid_input',
+    });
+  });
+});
+
+describe('modes added in step 6', () => {
+  it('placement sets the starting difficulty from the score', async () => {
+    const { sessionId, questions } = await startSession(ctx, 'u1', 'placement');
+    await completeSession(
+      ctx,
+      'u1',
+      sessionId,
+      questions.map((q) => answer(q, true)),
+      'UTC',
+    );
+    const next = await startSession(ctx, 'u1', 'daily');
+    expect(next.questions.every((q) => q.difficulty === 3)).toBe(true);
+  });
+
+  it('training needs a category', async () => {
+    await expect(startSession(ctx, 'u1', 'training')).rejects.toMatchObject({
+      code: 'invalid_input',
+    });
+    const s = await startSession(ctx, 'u1', 'training', { category: 'verbal' });
+    expect(s.questions.every((q) => q.category === 'verbal')).toBe(true);
+  });
+
+  it('full test asks the quota first', async () => {
+    const asked: string[] = [];
+    await startSession(ctx, 'u1', 'full_test', {
+      consumeFullTest: async (userId) => void asked.push(userId),
+    });
+    expect(asked).toEqual(['u1']);
+    await expect(
+      startSession(ctx, 'u1', 'full_test', {
+        consumeFullTest: async () => {
+          throw new AppError('quota_exceeded', 'No full test left this week');
+        },
+      }),
+    ).rejects.toMatchObject({ code: 'quota_exceeded' });
+  });
+});
+
+describe('readExplanation (F14)', () => {
+  it('publishes explanation.read once per question', async () => {
+    const { sessionId, questions } = await startSession(ctx, 'u1', 'daily');
+    const q = questions[0]!;
+    const reads: AppEvent[] = [];
+    ctx.bus.subscribe('explanation.read', (e) => void reads.push(e));
+
+    expect(await readExplanation(ctx, 'u1', sessionId, q.id)).toEqual({ awarded: true });
+    expect(await readExplanation(ctx, 'u1', sessionId, q.id)).toEqual({ awarded: false });
+    expect(reads).toEqual([
+      { type: 'explanation.read', userId: 'u1', sessionId, questionId: q.id },
+    ]);
+  });
+
+  it('works after the session is completed (correction screen)', async () => {
+    const { sessionId, questions } = await startSession(ctx, 'u1', 'daily');
+    await completeSession(ctx, 'u1', sessionId, [answer(questions[0]!, false)], 'UTC');
+    expect(await readExplanation(ctx, 'u1', sessionId, questions[0]!.id)).toEqual({
+      awarded: true,
+    });
+  });
+
+  it('404 for an unknown question or session', async () => {
+    const { sessionId } = await startSession(ctx, 'u1', 'daily');
+    await expect(readExplanation(ctx, 'u1', sessionId, 'nope')).rejects.toMatchObject({
+      code: 'not_found',
+    });
+    await expect(readExplanation(ctx, 'u2', sessionId, 'nope')).rejects.toMatchObject({
+      code: 'not_found',
     });
   });
 });

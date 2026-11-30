@@ -13,6 +13,8 @@ export type StoredSession = {
   questions: Question[];
   createdAt: string;
   completedAt: string | null;
+  /** Questions whose explanation was read (+2 XP once each). */
+  explanationsRead: string[];
 };
 
 export interface GameStore {

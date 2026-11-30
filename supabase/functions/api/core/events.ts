@@ -14,6 +14,7 @@ export type AppEvent =
       total: number;
       answers: { category: Category; difficulty: Difficulty; correct: boolean; timeMs: number }[];
     }
+  | { type: 'explanation.read'; userId: string; sessionId: string; questionId: string }
   | { type: 'identity.linked'; userId: string; provider: Provider }
   | { type: 'identity.deleted'; userId: string };
 

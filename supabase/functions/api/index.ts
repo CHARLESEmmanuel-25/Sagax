@@ -8,6 +8,11 @@ import {
   createSupabaseEngagementStore,
   type EngagementStore,
 } from './modules/engagement/index.ts';
+import {
+  createEntitlements,
+  createSupabaseEntitlementsStore,
+  type EntitlementsStore,
+} from './modules/entitlements/index.ts';
 import { createGameHttp, createSupabaseGameStore, type GameStore } from './modules/game/index.ts';
 import {
   createIdentityHttp,
@@ -26,15 +31,18 @@ type Deps = IdentityDeps & {
   logLevel: Config['logLevel'];
   gameStore: GameStore;
   engagementStore: EngagementStore;
+  entitlementsStore: EntitlementsStore;
   rng?: Rng;
 };
 
 export function createApp(deps: Deps) {
   const identity = createIdentityHttp(deps);
   const engagement = createEngagement(deps.engagementStore);
+  const entitlements = createEntitlements(deps.entitlementsStore);
   const game = createGameHttp({
     store: deps.gameStore,
     getReward: engagement.getReward,
+    consumeFullTest: entitlements.consumeFullTest,
     ...(deps.rng ? { rng: deps.rng } : {}),
   });
 
@@ -49,9 +57,16 @@ export function createApp(deps: Deps) {
   app.get('/me', identity.requireUser, identity.getMe);
   app.post('/me/link', identity.requireUser, identity.link);
   app.delete('/me', identity.requireUser, identity.deleteMe);
+  app.get('/me/engagement', identity.requireUser, engagement.view);
+  app.get('/me/entitlements', identity.requireUser, entitlements.view);
 
   app.post('/sessions', identity.requireUser, game.start);
   app.post('/sessions/:id/complete', identity.requireUser, game.complete);
+  app.post(
+    '/sessions/:id/explanations/:questionId/read',
+    identity.requireUser,
+    game.explanationRead,
+  );
 
   return app;
 }
@@ -68,6 +83,7 @@ if (typeof Deno !== 'undefined') {
       ...createSupabaseIdentity(supabase),
       gameStore: createSupabaseGameStore(supabase),
       engagementStore: createSupabaseEngagementStore(supabase),
+      entitlementsStore: createSupabaseEntitlementsStore(supabase),
     }).fetch,
   );
 }

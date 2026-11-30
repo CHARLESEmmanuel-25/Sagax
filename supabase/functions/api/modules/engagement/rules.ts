@@ -1,6 +1,7 @@
 // Engagement rules: pure functions only (no I/O, no clock).
 import type { Category, Difficulty, Medal, MedalId, Mode, SessionReward } from '@sagax/shared';
 import { CATEGORIES } from '@sagax/shared';
+import { addDays, daysBetween, isoWeek } from '../../core/dates.ts';
 
 export type EngagementState = {
   xp: number;
@@ -48,6 +49,7 @@ export type AnsweredQuestion = {
 export type SessionInput = { mode: Mode; total: number; answers: AnsweredQuestion[] };
 
 export const DAILY_GOAL = 20;
+export const CURIOSITY_XP = 2;
 const BONUS = { perfect: 50, record: 30, dailyGoal: 50 } as const;
 const FAST_MS = 8_000;
 
@@ -116,38 +118,6 @@ export const MEDALS: (Medal & { earned: (s: EngagementState) => boolean })[] = [
   },
   { id: 'full_test', title: 'Prêt pour le jour J', earned: (s) => s.fullTests >= 1 },
 ];
-
-// --- days ---
-
-const toUtc = (day: string) => Date.parse(`${day}T00:00:00Z`);
-const addDays = (day: string, n: number) =>
-  new Date(toUtc(day) + n * 86_400_000).toISOString().slice(0, 10);
-const daysBetween = (from: string, to: string) =>
-  Math.round((toUtc(to) - toUtc(from)) / 86_400_000);
-
-export function isoWeek(day: string): string {
-  const d = new Date(toUtc(day));
-  d.setUTCDate(d.getUTCDate() + 3 - ((d.getUTCDay() + 6) % 7)); // Thursday of the same week
-  const year = d.getUTCFullYear();
-  const week = 1 + Math.floor((d.getTime() - Date.UTC(year, 0, 1)) / 604_800_000);
-  return `${year}-W${String(week).padStart(2, '0')}`;
-}
-
-/** Calendar day of an instant in the player's time zone (Europe/Paris if unknown). */
-export function localDay(isoInstant: string, timezone: string): string {
-  const format = (timeZone: string) =>
-    new Intl.DateTimeFormat('en-CA', {
-      timeZone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).format(new Date(isoInstant));
-  try {
-    return format(timezone);
-  } catch {
-    return format('Europe/Paris');
-  }
-}
 
 function nextStreak(s: EngagementState, day: string) {
   if (s.lastActiveDay === null)

@@ -44,3 +44,15 @@
 - [x] Tests par module, tracer en mémoire
 
 ⏸
+
+## 6. Écarts avec le cahier des charges
+
+- [x] Aucune question en double dans une séance (F10) : 0 % de doublons (contre jusqu à 74 % avant)
+- [x] Mode positionnement : 6 questions (une par catégorie + 2 au hasard), sans chrono, fixe la difficulté de départ (F04, F05)
+- [x] Mode entraînement ciblé : 10 questions sur une catégorie choisie (F18)
+- [x] XP de curiosité : +2 XP une seule fois par question quand un inscrit lit l'astuce (F14)
+- [x] GET état d'engagement pour l'accueil et la progression : XP, niveau, série, jauge du jour, grille des médailles gagnées / à obtenir (F22, F23)
+- [x] État de Sax : taille de tête (+5 % par niveau), endormi après 3 jours sans séance (F24)
+- [x] Test complet : 1 par semaine en gratuit, illimité en Premium (F17, F33) — module entitlements
+
+⏸

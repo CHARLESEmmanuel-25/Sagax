@@ -9,6 +9,7 @@ type SessionRow = {
   questions: StoredSession['questions'];
   created_at: string;
   completed_at: string | null;
+  explanations_read: string[];
 };
 
 const check = <T>({ data, error }: { data: T; error: unknown }): T => {
@@ -43,6 +44,7 @@ export function createSupabaseGameStore(client: SupabaseClient): GameStore {
             questions: row.questions,
             createdAt: row.created_at,
             completedAt: row.completed_at,
+            explanationsRead: row.explanations_read,
           }
         : null;
     },
@@ -55,6 +57,7 @@ export function createSupabaseGameStore(client: SupabaseClient): GameStore {
           questions: s.questions,
           created_at: s.createdAt,
           completed_at: s.completedAt,
+          explanations_read: s.explanationsRead,
         }),
       );
     },

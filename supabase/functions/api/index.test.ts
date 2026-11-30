@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { createApp } from './index.ts';
-import type { CreateSessionResponse, SessionSummary } from '@sagax/shared';
+import type {
+  CreateSessionResponse,
+  EngagementView,
+  Entitlements,
+  SessionSummary,
+} from '@sagax/shared';
 import { createMemoryEngagementStore } from './modules/engagement/testing.ts';
+import { createMemoryEntitlementsStore } from './modules/entitlements/testing.ts';
 import { createMemoryGameStore } from './modules/game/testing.ts';
 import { createFakeAuth, createMemoryProfiles } from './modules/identity/testing.ts';
 import { seededRng } from './modules/questions/index.ts';
@@ -18,6 +24,7 @@ function setup() {
     profiles,
     gameStore: createMemoryGameStore(),
     engagementStore: createMemoryEngagementStore(),
+    entitlementsStore: createMemoryEntitlementsStore(),
     rng: seededRng(5),
   });
   return { app, auth, profiles, records: adapter.records };
@@ -185,5 +192,99 @@ describe('sessions (UC03: daily session)', () => {
       headers: { ...bearer('token-u2'), 'content-type': 'application/json' },
     });
     expect(res.status).toBe(404);
+  });
+});
+
+describe('step 6 routes', () => {
+  const post = (path: string, body: unknown, token = 'token-u1') => ({
+    method: 'POST',
+    headers: { ...bearer(token), 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+  it('UC01: placement → first XP, "Premier pas", starting level', async () => {
+    const { app, auth } = setup();
+    auth.addUser({ id: 'u1', isAnonymous: true, providers: [] });
+    const { sessionId, questions } = (await (
+      await app.request('/api/sessions', post('/api/sessions', { mode: 'placement' }))
+    ).json()) as CreateSessionResponse;
+    expect(questions).toHaveLength(6);
+
+    const answers = questions.map((q) => ({
+      questionId: q.id,
+      choiceIndex: q.answerIndex,
+      timeMs: 20_000,
+    }));
+    const summary = (await (
+      await app.request(`/api/sessions/${sessionId}/complete`, post('', { answers }))
+    ).json()) as SessionSummary;
+    expect(summary.reward.xp.total).toBeGreaterThan(0);
+    expect(summary.reward.newMedals.map((m) => m.id)).toContain('first_step');
+
+    const daily = (await (
+      await app.request('/api/sessions', post('', { mode: 'daily' }))
+    ).json()) as CreateSessionResponse;
+    expect(daily.questions[0]?.difficulty).toBe(3);
+  });
+
+  it('GET /me/engagement: home screen state', async () => {
+    const { app, auth } = setup();
+    auth.addUser({ id: 'u1', isAnonymous: true, providers: [] });
+    const res = await app.request('/api/me/engagement?timezone=Europe/Paris', {
+      headers: bearer('token-u1'),
+    });
+    expect(res.status).toBe(200);
+    const view = (await res.json()) as EngagementView;
+    expect(view).toMatchObject({ xp: 0, level: { level: 1 }, dailyGoal: { target: 20 } });
+    expect(view.medals).toHaveLength(14);
+  });
+
+  it('explanations: 403 without an account, +2 XP once with one', async () => {
+    const { app, auth } = setup();
+    auth.addUser({ id: 'u1', isAnonymous: true, providers: [] });
+    const { sessionId, questions } = (await (
+      await app.request('/api/sessions', post('', { mode: 'daily' }))
+    ).json()) as CreateSessionResponse;
+    const path = `/api/sessions/${sessionId}/explanations/${questions[0]!.id}/read`;
+
+    expect((await app.request(path, post('', {}))).status).toBe(403);
+
+    auth.link('u1', 'apple');
+    expect(await (await app.request(path, post('', {}))).json()).toEqual({ awarded: true, xp: 2 });
+    expect(await (await app.request(path, post('', {}))).json()).toEqual({ awarded: false, xp: 0 });
+    const view = (await (
+      await app.request('/api/me/engagement', { headers: bearer('token-u1') })
+    ).json()) as EngagementView;
+    expect(view.xp).toBe(2);
+  });
+
+  it('full test: 1 per week for free, then 403 quota_exceeded', async () => {
+    const { app, auth } = setup();
+    auth.addUser({ id: 'u1', isAnonymous: true, providers: [] });
+    const left = async () =>
+      (
+        (await (
+          await app.request('/api/me/entitlements', { headers: bearer('token-u1') })
+        ).json()) as Entitlements
+      ).fullTestsLeft;
+
+    expect(await left()).toBe(1);
+    expect((await app.request('/api/sessions', post('', { mode: 'full_test' }))).status).toBe(201);
+    expect(await left()).toBe(0);
+    const refused = await app.request('/api/sessions', post('', { mode: 'full_test' }));
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({ error: { code: 'quota_exceeded' } });
+  });
+
+  it('training: category required (400), then 10 questions of that category', async () => {
+    const { app, auth } = setup();
+    auth.addUser({ id: 'u1', isAnonymous: true, providers: [] });
+    expect((await app.request('/api/sessions', post('', { mode: 'training' }))).status).toBe(400);
+    const res = await app.request(
+      '/api/sessions',
+      post('', { mode: 'training', category: 'numeric' }),
+    );
+    const { questions } = (await res.json()) as CreateSessionResponse;
+    expect(questions.every((q) => q.category === 'numeric')).toBe(true);
   });
 });

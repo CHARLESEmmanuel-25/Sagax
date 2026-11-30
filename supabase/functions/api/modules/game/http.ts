@@ -1,13 +1,20 @@
 import type { Context, Handler } from 'hono';
-import type { SessionReward, SessionSummary } from '@sagax/shared';
+import type { ExplanationReadResponse, SessionReward, SessionSummary } from '@sagax/shared';
+import { CATEGORIES } from '@sagax/shared';
 import { z } from 'zod';
 import { AppError } from '../../core/errors.ts';
 import { parseBody, type AppEnv } from '../../core/http.ts';
 import type { Rng } from '../questions/index.ts';
-import { completeSession, startSession } from './service.ts';
+import { completeSession, readExplanation, startSession } from './service.ts';
 import type { GameContext, GameStore } from './types.ts';
 
-const StartBody = z.object({ mode: z.enum(['daily', 'sprint', 'full_test']) });
+const Timezone = z.string().min(1).max(64).optional();
+
+const StartBody = z.object({
+  mode: z.enum(['daily', 'sprint', 'full_test', 'training', 'placement']),
+  category: z.enum(CATEGORIES).optional(),
+  timezone: Timezone,
+});
 
 const CompleteBody = z.object({
   answers: z
@@ -19,13 +26,17 @@ const CompleteBody = z.object({
       }),
     )
     .max(100),
-  timezone: z.string().min(1).max(64).optional(),
+  timezone: Timezone,
 });
+
+const CURIOSITY_XP = 2;
 
 export type GameDeps = {
   store: GameStore;
   /** Asked to engagement through its public API, once session.completed was handled. */
   getReward: (userId: string, sessionId: string) => Promise<SessionReward | null>;
+  /** Asked to entitlements through its public API before a full test. */
+  consumeFullTest: (userId: string, timezone: string) => Promise<void>;
   rng?: Rng;
 };
 
@@ -40,8 +51,13 @@ export function createGameHttp(deps: GameDeps) {
   });
 
   const start: Handler<AppEnv> = async (c) => {
-    const { mode } = await parseBody(c.req, StartBody);
-    return c.json(await startSession(ctx(c), c.get('user').id, mode), 201);
+    const body = await parseBody(c.req, StartBody);
+    const timezone = body.timezone ?? 'Europe/Paris';
+    const session = await startSession(ctx(c), c.get('user').id, body.mode, {
+      ...(body.category ? { category: body.category } : {}),
+      consumeFullTest: (userId) => deps.consumeFullTest(userId, timezone),
+    });
+    return c.json(session, 201);
   };
 
   const complete: Handler<AppEnv> = async (c) => {
@@ -60,5 +76,17 @@ export function createGameHttp(deps: GameDeps) {
     return c.json<SessionSummary>({ ...result, reward });
   };
 
-  return { start, complete };
+  const explanationRead: Handler<AppEnv> = async (c) => {
+    const user = c.get('user');
+    if (user.isAnonymous) throw new AppError('forbidden', 'Create an account to read explanations');
+    const { awarded } = await readExplanation(
+      ctx(c),
+      user.id,
+      c.req.param('id') ?? '',
+      c.req.param('questionId') ?? '',
+    );
+    return c.json<ExplanationReadResponse>({ awarded, xp: awarded ? CURIOSITY_XP : 0 });
+  };
+
+  return { start, complete, explanationRead };
 }

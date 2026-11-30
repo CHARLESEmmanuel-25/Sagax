@@ -31,10 +31,16 @@ export type Profile = {
 
 // --- Sessions (game) ---
 
-export type Mode = 'daily' | 'sprint' | 'full_test';
+export type Mode = 'daily' | 'sprint' | 'full_test' | 'training' | 'placement';
 
 /** POST /api/sessions */
-export type CreateSessionRequest = { mode: Mode };
+export type CreateSessionRequest = {
+  mode: Mode;
+  /** Required for training. */
+  category?: Category;
+  /** For the weekly full-test quota. Default Europe/Paris. */
+  timezone?: string;
+};
 export type CreateSessionResponse = { sessionId: string; mode: Mode; questions: Question[] };
 
 /** POST /api/sessions/:id/complete. Unanswered questions are simply left out. */
@@ -91,3 +97,20 @@ export type SessionSummary = {
   byCategory: CategoryScore[];
   reward: SessionReward;
 };
+
+/** POST /api/sessions/:id/explanations/:questionId/read (registered players only) */
+export type ExplanationReadResponse = { awarded: boolean; xp: number };
+
+/** GET /api/me/engagement?timezone=… — home and progress screens. */
+export type EngagementView = {
+  xp: number;
+  level: { level: number; title: string; levelStartXp: number; nextLevelXp: number | null };
+  streak: { days: number; activeToday: boolean };
+  dailyGoal: { correct: number; target: number; reached: boolean };
+  sprintRecord: number;
+  medals: (Medal & { earned: boolean })[];
+  sax: { headScale: number; asleep: boolean };
+};
+
+/** GET /api/me/entitlements?timezone=… */
+export type Entitlements = { premium: boolean; fullTestsLeft: number | null };

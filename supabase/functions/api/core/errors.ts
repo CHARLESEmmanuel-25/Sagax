@@ -4,6 +4,7 @@ const STATUS = {
   forbidden: 403,
   not_found: 404,
   conflict: 409,
+  quota_exceeded: 403,
   invalid_config: 500,
 } as const;
 

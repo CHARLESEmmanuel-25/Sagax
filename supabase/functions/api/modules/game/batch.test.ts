@@ -7,7 +7,13 @@ const count = (cats: Category[], c: Category) => cats.filter((x) => x === c).len
 
 describe('buildBatch', () => {
   it('sizes: daily 10, sprint 30, full test 20', () => {
-    expect(SESSION_SIZE).toEqual({ daily: 10, sprint: 30, full_test: 20 });
+    expect(SESSION_SIZE).toEqual({
+      daily: 10,
+      sprint: 30,
+      full_test: 20,
+      training: 10,
+      placement: 6,
+    });
     for (const mode of ['daily', 'sprint', 'full_test'] as const) {
       expect(buildBatch(mode, 2, ['verbal', 'numeric'], seededRng(1))).toHaveLength(
         SESSION_SIZE[mode],
@@ -67,5 +73,40 @@ describe('weakestCategories', () => {
       numeric: { answered: 10, correct: 1 },
     });
     expect(weakestCategories(s, seededRng(1))[0]).toBe('deduction');
+  });
+});
+
+describe('no duplicate question in a session (F10)', () => {
+  it.each(['daily', 'sprint', 'full_test', 'training', 'placement'] as const)('%s', (mode) => {
+    for (const difficulty of [1, 2, 3] as const) {
+      const rng = seededRng(difficulty);
+      for (let i = 0; i < 300; i++) {
+        const prompts = buildBatch(mode, difficulty, ['verbal', 'numeric'], rng, 'verbal').map(
+          (q) => q.prompt,
+        );
+        expect(new Set(prompts).size, `${mode} ${difficulty}`).toBe(prompts.length);
+      }
+    }
+  });
+});
+
+describe('training and placement', () => {
+  it('training: 10 questions of the chosen category', () => {
+    const qs = buildBatch('training', 2, [], seededRng(1), 'deduction');
+    expect(qs).toHaveLength(10);
+    expect(qs.every((q) => q.category === 'deduction' && q.difficulty === 2)).toBe(true);
+  });
+
+  it('placement: 6 questions, one per category + 2, at the middle level', () => {
+    const qs = buildBatch('placement', 1, [], seededRng(1));
+    expect(qs).toHaveLength(6);
+    for (const c of CATEGORIES)
+      expect(
+        count(
+          qs.map((q) => q.category),
+          c,
+        ),
+      ).toBeGreaterThanOrEqual(1);
+    expect(qs.every((q) => q.difficulty === 2)).toBe(true);
   });
 });
