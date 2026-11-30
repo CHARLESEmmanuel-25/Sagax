@@ -178,6 +178,9 @@ export function createFakeApi(options: FakeApiOptions = {}): SagaxApi {
     { mode: Mode; questions: Question[]; done: boolean; read: Set<string> }
   >();
   const counters = Object.fromEntries(CATEGORIES.map((c) => [c, 0])) as Record<Category, number>;
+  const stats = Object.fromEntries(
+    CATEGORIES.map((c) => [c, { answered: 0, correct: 0 }]),
+  ) as Record<Category, { answered: number; correct: number }>;
   let nextId = 1;
 
   const engagement = (): EngagementView => {
@@ -224,6 +227,21 @@ export function createFakeApi(options: FakeApiOptions = {}): SagaxApi {
         score: Math.min(100, Math.round(state.totalCorrect / 2)),
       };
     },
+    getFocus: async () => {
+      // Same rule as the back: never played first, then the lowest rate; ties keep CATEGORIES order.
+      const rate = (c: Category) => (stats[c].answered ? stats[c].correct / stats[c].answered : -1);
+      return {
+        categories: [...CATEGORIES]
+          .sort((a, b) => rate(a) - rate(b))
+          .slice(0, 2)
+          .map((category) => ({
+            category,
+            rate: stats[category].answered
+              ? Math.round((100 * stats[category].correct) / stats[category].answered)
+              : null,
+          })),
+      };
+    },
     setTestDate: async ({ date, testType }) => {
       if (date !== null && date <= today())
         throw new ApiError(400, 'invalid_input', 'The test date must be in the future');
@@ -260,6 +278,11 @@ export function createFakeApi(options: FakeApiOptions = {}): SagaxApi {
           fast: a.timeMs < 8000,
         };
       });
+      for (const g of graded) {
+        if (!g.q) continue;
+        stats[g.q.category].answered++;
+        if (g.correct) stats[g.q.category].correct++;
+      }
       const correct = graded.filter((g) => g.correct).length;
       const total = s.mode === 'sprint' ? answers.length : s.questions.length;
       const before = levelOf(state.xp).level;

@@ -5,6 +5,7 @@ import type {
   EngagementView,
   Entitlements,
   ExplanationReadResponse,
+  Focus,
   Profile,
   Readiness,
   SessionSummary,
@@ -20,6 +21,8 @@ export interface SagaxApi {
   getEngagement(): Promise<EngagementView>;
   getEntitlements(): Promise<Entitlements>;
   getReadiness(): Promise<Readiness>;
+  /** The categories the next daily session favours (home « Priorité »). */
+  getFocus(): Promise<Focus>;
   setTestDate(request: Omit<TestDateRequest, 'timezone'>): Promise<TestDateResponse>;
   startSession(request: Omit<CreateSessionRequest, 'timezone'>): Promise<CreateSessionResponse>;
   completeSession(

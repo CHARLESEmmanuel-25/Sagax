@@ -92,3 +92,11 @@ describe('http api', () => {
     await expect(offline.api.getMe()).rejects.toMatchObject({ status: 0, code: 'network' });
   });
 });
+
+describe('focus route', () => {
+  it('GET /api/me/focus', async () => {
+    const { api, calls } = setup(() => json({ categories: [] }));
+    expect(await api.getFocus()).toEqual({ categories: [] });
+    expect(calls[0]?.url).toBe('https://ref.supabase.co/functions/v1/api/me/focus');
+  });
+});

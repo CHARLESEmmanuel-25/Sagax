@@ -61,8 +61,8 @@ Règles : charte du README (bleu #3366f0, or #ffbf1f, violet #a174ff, jamais de 
 
 ## 7. Accueil minimal
 
-- [ ] Série, niveau, objectif du jour (n/20) depuis GET /me/engagement
-- [ ] Carte « Séance du jour · 3 min » avec la priorité, bouton « Commencer la séance »
-- [ ] J-X et préparation si une date est saisie (GET /me/readiness)
+- [x] Série, niveau, objectif du jour (n/20) depuis GET /me/engagement
+- [x] Carte « Séance du jour · 3 min » avec la priorité, bouton « Commencer la séance »
+- [x] J-X et préparation si une date est saisie (GET /me/readiness)
 
 ⏸

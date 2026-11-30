@@ -90,3 +90,25 @@ describe('fake api (develop and test the app without the back)', () => {
     });
   });
 });
+
+describe('fake focus', () => {
+  it('never played categories first, then the lowest rate', async () => {
+    const api = createFakeApi();
+    expect((await api.getFocus()).categories.map((c) => c.category)).toEqual([
+      'sequence',
+      'verbal',
+    ]);
+    const s = await api.startSession({ mode: 'training', category: 'sequence' });
+    await api.completeSession(s.sessionId, {
+      answers: s.questions.map((q, i) => ({
+        questionId: q.id,
+        choiceIndex: i < 3 ? q.answerIndex : (q.answerIndex + 1) % 4,
+        timeMs: 1,
+      })),
+    });
+    expect((await api.getFocus()).categories).toEqual([
+      { category: 'verbal', rate: null },
+      { category: 'numeric', rate: null },
+    ]);
+  });
+});
