@@ -1,6 +1,10 @@
 // Synchronous in-memory event bus, created for each request. No external queue.
+import type { Provider } from '@sagax/shared';
 
-export type AppEvent = { type: 'session.completed'; sessionId: string };
+export type AppEvent =
+  | { type: 'session.completed'; sessionId: string }
+  | { type: 'identity.linked'; userId: string; provider: Provider }
+  | { type: 'identity.deleted'; userId: string };
 
 type Handler<K extends AppEvent['type']> = (event: Extract<AppEvent, { type: K }>) => void;
 

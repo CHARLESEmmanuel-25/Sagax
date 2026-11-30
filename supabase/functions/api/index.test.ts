@@ -1,14 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { createApp } from './index.ts';
+import { createFakeAuth, createMemoryProfiles } from './modules/identity/testing.ts';
 import { createMemoryAdapter } from './modules/tracer/index.ts';
 
 function setup() {
   const adapter = createMemoryAdapter();
-  return { app: createApp({ adapter, logLevel: 'debug' }), records: adapter.records };
+  const auth = createFakeAuth();
+  const profiles = createMemoryProfiles();
+  const app = createApp({ adapter, logLevel: 'debug', auth, profiles });
+  return { app, auth, profiles, records: adapter.records };
 }
 
+const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
+
 describe('GET /api/health', () => {
-  it('answers ok', async () => {
+  it('answers ok without auth', async () => {
     const res = await setup().app.request('/api/health');
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ status: 'ok' });
@@ -48,5 +54,52 @@ describe('errors', () => {
     expect(records).toContainEqual(
       expect.objectContaining({ kind: 'span', attrs: { status: 404 } }),
     );
+  });
+});
+
+describe('/api/me', () => {
+  it('requires a valid token', async () => {
+    const { app } = setup();
+    expect((await app.request('/api/me')).status).toBe(401);
+    expect((await app.request('/api/me', { headers: bearer('unknown') })).status).toBe(401);
+  });
+
+  it('first launch: anonymous profile, then Apple linked on the same profile, then deletion', async () => {
+    const { app, auth } = setup();
+    auth.addUser({ id: 'u1', isAnonymous: true, providers: [] });
+
+    const me = await app.request('/api/me', { headers: bearer('token-u1') });
+    expect(me.status).toBe(200);
+    expect(await me.json()).toMatchObject({ userId: 'u1', isAnonymous: true, providers: [] });
+
+    auth.link('u1', 'apple');
+    const linked = await app.request('/api/me/link', {
+      method: 'POST',
+      headers: bearer('token-u1'),
+    });
+    expect(linked.status).toBe(200);
+    expect(await linked.json()).toMatchObject({
+      userId: 'u1',
+      isAnonymous: false,
+      providers: ['apple'],
+    });
+
+    const del = await app.request('/api/me', { method: 'DELETE', headers: bearer('token-u1') });
+    expect(del.status).toBe(204);
+    expect((await app.request('/api/me', { headers: bearer('token-u1') })).status).toBe(401);
+  });
+
+  it('link while still anonymous is a 409', async () => {
+    const { app, auth } = setup();
+    auth.addUser({ id: 'u1', isAnonymous: true, providers: [] });
+    const res = await app.request('/api/me/link', { method: 'POST', headers: bearer('token-u1') });
+    expect(res.status).toBe(409);
+  });
+
+  it('never logs the token', async () => {
+    const { app, auth, records } = setup();
+    auth.addUser({ id: 'u1', isAnonymous: true, providers: [] });
+    await app.request('/api/me', { headers: bearer('token-u1') });
+    expect(JSON.stringify(records)).not.toContain('token-u1');
   });
 });

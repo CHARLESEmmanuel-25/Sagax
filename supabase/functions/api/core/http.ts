@@ -1,10 +1,12 @@
 import type { ErrorHandler, MiddlewareHandler, NotFoundHandler } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import type { AuthUser } from '../modules/identity/index.ts';
 import type { TracerEnv } from '../modules/tracer/index.ts';
 import { createEventBus, type EventBus } from './events.ts';
 import { AppError, toErrorResponse } from './errors.ts';
 
-export type AppEnv = { Variables: TracerEnv['Variables'] & { bus: EventBus } };
+/** `user` is set by identity's requireUser on protected routes only. */
+export type AppEnv = { Variables: TracerEnv['Variables'] & { bus: EventBus; user: AuthUser } };
 
 /** One event bus per request, its handlers traced. */
 export const requestBus: MiddlewareHandler<AppEnv> = async (c, next) => {

@@ -17,3 +17,14 @@ export type Question = {
   answerIndex: number;
   explanation: string;
 };
+
+export type Provider = 'apple' | 'google' | 'email';
+
+/** GET /api/me, POST /api/me/link */
+export type Profile = {
+  userId: string;
+  isAnonymous: boolean;
+  providers: Provider[];
+  createdAt: string;
+  linkedAt: string | null;
+};

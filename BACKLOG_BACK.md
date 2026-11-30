@@ -28,10 +28,10 @@
 
 ## 4. identity
 
-- [ ] Migration : tables préfixées, RLS activée
-- [ ] Profil anonyme + rattachement Apple / Google / e-mail sans perte
-- [ ] Suppression de compte
-- [ ] Tests
+- [x] Migration : tables préfixées, RLS activée
+- [x] Profil anonyme + rattachement Apple / Google / e-mail sans perte
+- [x] Suppression de compte
+- [x] Tests
 
 ⏸
 

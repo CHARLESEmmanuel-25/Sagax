@@ -4,6 +4,7 @@
   "type": "module",
   "dependencies": {
     "@sagax/shared": "*",
+    "@supabase/supabase-js": "^2.120.0",
     "hono": "^4.13.23"
   }
 }
