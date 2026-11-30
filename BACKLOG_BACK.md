@@ -11,10 +11,10 @@
 
 ## 2. Socle
 
-- [ ] index.ts Hono : routes seulement
-- [ ] core : bus d'événements synchrone en mémoire, config, erreurs
-- [ ] tracer : span, log, error, track ; logs JSON ; x-request-id ; middleware sur chaque route ; adaptateur mémoire ; zéro donnée perso
-- [ ] GET /health + test
+- [x] index.ts Hono : routes seulement
+- [x] core : bus d'événements synchrone en mémoire, config, erreurs
+- [x] tracer : span, log, error, track ; logs JSON ; x-request-id ; middleware sur chaque route ; adaptateur mémoire ; zéro donnée perso
+- [x] GET /health + test
 
 ⏸
 

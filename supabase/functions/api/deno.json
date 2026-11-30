@@ -3,6 +3,8 @@
     "lib": ["deno.window"]
   },
   "imports": {
-    "@sagax/shared": "../../../packages/shared/src/index.ts"
+    "@sagax/shared": "../../../packages/shared/src/index.ts",
+    "hono": "npm:hono@4.13.23",
+    "hono/": "npm:/hono@4.13.23/"
   }
 }

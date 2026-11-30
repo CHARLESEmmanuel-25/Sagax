@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@sagax/shared": "*"
+    "@sagax/shared": "*",
+    "hono": "^4.13.23"
   }
 }
