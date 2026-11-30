@@ -1,0 +1,21 @@
+import * as SecureStore from 'expo-secure-store';
+import { createContext, useContext, type ReactNode } from 'react';
+import { createAppTracer } from './modules/tracer/index.ts';
+import { configFromEnv, createServices, type Services } from './services.ts';
+
+const tracer = createAppTracer(__DEV__);
+
+/** Built once for the app's lifetime. */
+export const services: Services = createServices(configFromEnv(), {
+  tracer,
+  secureStore: SecureStore,
+  timezone: () => Intl.DateTimeFormat().resolvedOptions().timeZone,
+});
+
+const ServicesContext = createContext<Services>(services);
+
+export function ServicesProvider({ children }: { children: ReactNode }) {
+  return <ServicesContext.Provider value={services}>{children}</ServicesContext.Provider>;
+}
+
+export const useServices = () => useContext(ServicesContext);

@@ -30,8 +30,8 @@ Règles : charte du README (bleu #3366f0, or #ffbf1f, violet #a174ff, jamais de 
 
 ## 4. auth
 
-- [ ] Connexion anonyme Supabase au premier lancement
-- [ ] Jeton fourni au client api
+- [x] Connexion anonyme Supabase au premier lancement
+- [x] Jeton fourni au client api
 
 ⏸
 

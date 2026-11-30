@@ -83,4 +83,14 @@ export default tseslint.config(
     },
   },
   ...moduleBoundaries,
+  // Front composition root (src/*.ts[x]): modules through their public API only.
+  {
+    files: ['apps/mobile/src/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [{ regex: 'modules/[^/]+/(?!index\\.ts$)', message: VIA_INDEX }, SHARED_DEEP] },
+      ],
+    },
+  },
 );
