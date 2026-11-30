@@ -20,9 +20,9 @@
 
 ## 3. questions
 
-- [ ] Générateur 4 catégories × 3 niveaux, chaque question avec bonne réponse et explication
-- [ ] Difficulté adaptative (+1 après 3 bonnes d'affilée, −1 après une erreur, bornes 1 à 3)
-- [ ] Test sur 10 000 générations : 4 réponses différentes, une seule juste
+- [x] Générateur 4 catégories × 3 niveaux, chaque question avec bonne réponse et explication
+- [x] Difficulté adaptative (+1 après 3 bonnes d'affilée, −1 après une erreur, bornes 1 à 3)
+- [x] Test sur 10 000 générations : 4 réponses différentes, une seule juste
 
 ⏸
 

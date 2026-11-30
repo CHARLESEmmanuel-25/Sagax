@@ -41,6 +41,8 @@ export default tseslint.config(
   ...tseslint.configs.strict,
   {
     rules: {
+      // noUncheckedIndexedAccess makes `arr[i]!` the honest way to read a known index.
+      '@typescript-eslint/no-non-null-assertion': 'off',
       'no-restricted-imports': [
         'error',
         { patterns: [{ regex: '^@sagax/shared/', message: "Import '@sagax/shared' only." }] },
