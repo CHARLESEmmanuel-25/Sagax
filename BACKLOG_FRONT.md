@@ -22,9 +22,9 @@ Règles : charte du README (bleu #3366f0, or #ffbf1f, violet #a174ff, jamais de 
 
 ## 3. tracer
 
-- [ ] span, log, error, track (même interface que le back)
-- [ ] x-request-id sur chaque appel api
-- [ ] Console en développement ; aucune donnée personnelle
+- [x] span, log, error, track (même interface que le back)
+- [x] x-request-id sur chaque appel api
+- [x] Console en développement ; aucune donnée personnelle
 
 ⏸
 

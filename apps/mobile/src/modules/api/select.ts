@@ -3,7 +3,7 @@ import { createHttpApi, type HttpApiOptions } from './http.ts';
 import type { SagaxApi } from './types.ts';
 
 export type ApiConfig = { mode?: string | undefined; url?: string | undefined };
-type Deps = Pick<HttpApiOptions, 'getToken' | 'timezone' | 'headers'>;
+type Deps = Pick<HttpApiOptions, 'getToken' | 'timezone'> & { tracer?: HttpApiOptions['tracer'] };
 
 /** EXPO_PUBLIC_API_MODE: `fake` (default, no back needed) or `http` (needs EXPO_PUBLIC_API_URL). */
 export function selectApi(config: ApiConfig, deps: Deps): { kind: 'fake' | 'http'; api: SagaxApi } {

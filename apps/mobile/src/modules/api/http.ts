@@ -1,3 +1,4 @@
+import { newRequestId, type Tracer } from '../tracer/index.ts';
 import { ApiError, toApiError } from './errors.ts';
 import type { SagaxApi } from './types.ts';
 
@@ -9,8 +10,8 @@ export type HttpApiOptions = {
   /** IANA zone of the device, e.g. Europe/Paris. */
   timezone: () => string;
   fetch?: typeof fetch;
-  /** Extra headers per request (the tracer adds x-request-id). */
-  headers?: () => Record<string, string>;
+  /** Each call gets an x-request-id and a span named after its route pattern. */
+  tracer?: Tracer;
 };
 
 export function createHttpApi(options: HttpApiOptions): SagaxApi {
@@ -18,10 +19,10 @@ export function createHttpApi(options: HttpApiOptions): SagaxApi {
   const doFetch = options.fetch ?? fetch;
   const p = encodeURIComponent;
 
-  async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  async function send<T>(method: string, path: string, body: unknown, requestId: string) {
     const token = await options.getToken();
     const headers: Record<string, string> = {
-      ...options.headers?.(),
+      'x-request-id': requestId,
       ...(token ? { authorization: `Bearer ${token}` } : {}),
       ...(body === undefined ? {} : { 'content-type': 'application/json' }),
     };
@@ -35,26 +36,56 @@ export function createHttpApi(options: HttpApiOptions): SagaxApi {
     } catch {
       throw new ApiError(0, 'network', 'Network unavailable');
     }
-    if (response.status === 204) return undefined as T;
+    const result = { status: response.status, data: undefined as T };
+    if (response.status === 204) return result;
     const data: unknown = await response.json().catch(() => null);
     if (!response.ok) throw toApiError(response.status, data);
-    return data as T;
+    return { ...result, data: data as T };
+  }
+
+  /** route: the pattern used in traces (never the ids); path: the real URL path. */
+  async function call<T>(method: string, route: string, path: string, body?: unknown): Promise<T> {
+    const requestId = newRequestId();
+    const tracer = options.tracer?.child(requestId);
+    if (!tracer) return (await send<T>(method, path, body, requestId)).data;
+
+    const attrs: Record<string, unknown> = {};
+    try {
+      return await tracer.span(`api ${method} ${route}`, attrs, async () => {
+        const result = await send<T>(method, path, body, requestId);
+        attrs.status = result.status;
+        return result.data;
+      });
+    } catch (err) {
+      if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
+        tracer.log('info', 'api refused', { status: err.status, code: err.code });
+      } else {
+        tracer.error(err, { route: `${method} ${route}` });
+      }
+      throw err;
+    }
   }
 
   const tz = () => `?timezone=${p(options.timezone())}`;
+  const zone = () => ({ timezone: options.timezone() });
 
   return {
-    getMe: () => call('GET', '/me'),
-    linkAccount: () => call('POST', '/me/link', {}),
-    deleteAccount: () => call('DELETE', '/me'),
-    getEngagement: () => call('GET', `/me/engagement${tz()}`),
-    getEntitlements: () => call('GET', `/me/entitlements${tz()}`),
-    getReadiness: () => call('GET', `/me/readiness${tz()}`),
-    setTestDate: (r) => call('PUT', '/me/test-date', { ...r, timezone: options.timezone() }),
-    startSession: (r) => call('POST', '/sessions', { ...r, timezone: options.timezone() }),
+    getMe: () => call('GET', '/me', '/me'),
+    linkAccount: () => call('POST', '/me/link', '/me/link', {}),
+    deleteAccount: () => call('DELETE', '/me', '/me'),
+    getEngagement: () => call('GET', '/me/engagement', `/me/engagement${tz()}`),
+    getEntitlements: () => call('GET', '/me/entitlements', `/me/entitlements${tz()}`),
+    getReadiness: () => call('GET', '/me/readiness', `/me/readiness${tz()}`),
+    setTestDate: (r) => call('PUT', '/me/test-date', '/me/test-date', { ...r, ...zone() }),
+    startSession: (r) => call('POST', '/sessions', '/sessions', { ...r, ...zone() }),
     completeSession: (id, r) =>
-      call('POST', `/sessions/${p(id)}/complete`, { ...r, timezone: options.timezone() }),
+      call('POST', '/sessions/:id/complete', `/sessions/${p(id)}/complete`, { ...r, ...zone() }),
     readExplanation: (sessionId, questionId) =>
-      call('POST', `/sessions/${p(sessionId)}/explanations/${p(questionId)}/read`, {}),
+      call(
+        'POST',
+        '/sessions/:id/explanations/:questionId/read',
+        `/sessions/${p(sessionId)}/explanations/${p(questionId)}/read`,
+        {},
+      ),
   };
 }
