@@ -4,7 +4,7 @@
 
 - [x] npm workspaces : supabase/functions/api, supabase/migrations, packages/shared
 - [x] TS strict, ESLint (no-restricted-imports entre modules), Prettier, Vitest
-- [x] Import de packages/shared depuis la fonction vérifié (sinon supabase/functions/_shared) — vérifié par tsc + Vitest ; résolution Deno via deno.json non testée (pas de Deno)
+- [x] Import de packages/shared depuis la fonction vérifié (sinon supabase/functions/_shared) — vérifié par tsc, Vitest, deno check et deno run
 - [x] .env.example, aucun secret commité
 
 ⏸
