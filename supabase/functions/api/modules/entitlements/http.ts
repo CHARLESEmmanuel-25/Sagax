@@ -17,6 +17,8 @@ export function createEntitlements(store: EntitlementsStore) {
 
   return {
     view,
+    isPremium: async (userId: string) =>
+      (await getEntitlements(store, userId, new Date(), 'UTC')).premium,
     consumeFullTest: (userId: string, timezone: string) =>
       consumeFullTest(store, userId, new Date(), timezone),
   };

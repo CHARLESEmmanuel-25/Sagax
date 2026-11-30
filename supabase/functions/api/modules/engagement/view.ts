@@ -23,6 +23,7 @@ export function viewState(s: EngagementState, today: string): EngagementView {
     streak: currentStreak(s, today),
     dailyGoal: { correct: goalCorrect, target: DAILY_GOAL, reached: goalCorrect >= DAILY_GOAL },
     sprintRecord: s.bestSprint,
+    totalCorrect: s.totalCorrect,
     medals: MEDALS.map(({ id, title }) => ({ id, title, earned: s.medals.includes(id) })),
     sax: {
       headScale: Math.round((1 + 0.05 * (level - 1)) * 100) / 100,

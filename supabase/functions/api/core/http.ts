@@ -33,7 +33,9 @@ export async function parseBody<T>(
 
 export const handleError: ErrorHandler<AppEnv> = (err, c) => {
   const { status, body } = toErrorResponse(err);
+  // 5xx = our bug → error. 4xx = an expected refusal (auth, quota, validation) → info.
   if (status >= 500) c.get('tracer').error(err, { route: c.req.routePath });
+  else c.get('tracer').log('info', 'request refused', { status, code: body.error.code });
   return c.json(body, status as ContentfulStatusCode);
 };
 

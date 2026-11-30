@@ -10,6 +10,7 @@ import { createMemoryEngagementStore } from './modules/engagement/testing.ts';
 import { createMemoryEntitlementsStore } from './modules/entitlements/testing.ts';
 import { createMemoryGameStore } from './modules/game/testing.ts';
 import { createFakeAuth, createMemoryProfiles } from './modules/identity/testing.ts';
+import { createMemoryProgressStore } from './modules/progress/testing.ts';
 import { seededRng } from './modules/questions/index.ts';
 import { createMemoryAdapter } from './modules/tracer/index.ts';
 
@@ -25,6 +26,7 @@ function setup() {
     gameStore: createMemoryGameStore(),
     engagementStore: createMemoryEngagementStore(),
     entitlementsStore: createMemoryEntitlementsStore(),
+    progressStore: createMemoryProgressStore(),
     rng: seededRng(5),
   });
   return { app, auth, profiles, records: adapter.records };
@@ -286,5 +288,72 @@ describe('step 6 routes', () => {
     );
     const { questions } = (await res.json()) as CreateSessionResponse;
     expect(questions.every((q) => q.category === 'numeric')).toBe(true);
+  });
+});
+
+describe('progress routes (step 7)', () => {
+  const put = (body: unknown) => ({
+    method: 'PUT',
+    headers: { ...bearer('token-u1'), 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const get = (path: string) => [path, { headers: bearer('token-u1') }] as const;
+
+  it('anonymous: readiness open, progress and stats 403 logged as info (not error)', async () => {
+    const { app, auth, records } = setup();
+    auth.addUser({ id: 'u1', isAnonymous: true, providers: [] });
+
+    expect((await app.request('/api/me/test-date', put({ date: '2099-01-01' }))).status).toBe(200);
+    const readiness = await app.request(...get('/api/me/readiness'));
+    expect(readiness.status).toBe(200);
+    expect(await readiness.json()).toMatchObject({ testDate: '2099-01-01', score: 0 });
+
+    const refused = await app.request(...get('/api/me/progress'));
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({ error: { code: 'account_required' } });
+    expect((await app.request(...get('/api/me/stats'))).status).toBe(403);
+
+    expect(records).toContainEqual(
+      expect.objectContaining({
+        kind: 'log',
+        level: 'info',
+        message: 'request refused',
+        attrs: { status: 403, code: 'account_required' },
+      }),
+    );
+    expect(records.some((r) => r.kind === 'error')).toBe(false);
+  });
+
+  it('registered, not Premium: progress yes, stats and plan premium_required', async () => {
+    const { app, auth } = setup();
+    auth.addUser({ id: 'u1', isAnonymous: false, providers: ['apple'] });
+    expect((await app.request(...get('/api/me/progress'))).status).toBe(200);
+    const stats = await app.request(...get('/api/me/stats'));
+    expect(stats.status).toBe(403);
+    expect(await stats.json()).toMatchObject({ error: { code: 'premium_required' } });
+    expect((await app.request(...get('/api/me/plan'))).status).toBe(403);
+  });
+
+  it('test date in the past: 400', async () => {
+    const { app, auth } = setup();
+    auth.addUser({ id: 'u1', isAnonymous: true, providers: [] });
+    expect((await app.request('/api/me/test-date', put({ date: '2000-01-01' }))).status).toBe(400);
+    expect((await app.request('/api/me/test-date', put({ date: 'demain' }))).status).toBe(400);
+  });
+});
+
+describe('error logging', () => {
+  it('a 5xx is captured as an error', async () => {
+    const { app, auth, records } = setup();
+    auth.addUser({ id: 'u1', isAnonymous: true, providers: [] });
+    auth.getUser = async () => {
+      throw new Error('auth down');
+    };
+    expect(
+      (await app.request(...(['/api/me', { headers: bearer('token-u1') }] as const))).status,
+    ).toBe(500);
+    expect(records).toContainEqual(
+      expect.objectContaining({ kind: 'error', message: 'auth down' }),
+    );
   });
 });

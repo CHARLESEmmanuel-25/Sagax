@@ -78,7 +78,8 @@ export function createGameHttp(deps: GameDeps) {
 
   const explanationRead: Handler<AppEnv> = async (c) => {
     const user = c.get('user');
-    if (user.isAnonymous) throw new AppError('forbidden', 'Create an account to read explanations');
+    if (user.isAnonymous)
+      throw new AppError('account_required', 'Create an account to read explanations');
     const { awarded } = await readExplanation(
       ctx(c),
       user.id,

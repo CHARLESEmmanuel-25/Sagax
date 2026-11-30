@@ -19,6 +19,11 @@ import {
   createSupabaseIdentity,
   type IdentityDeps,
 } from './modules/identity/index.ts';
+import {
+  createProgressHttp,
+  createSupabaseProgressStore,
+  type ProgressStore,
+} from './modules/progress/index.ts';
 import type { Rng } from './modules/questions/index.ts';
 import {
   createConsoleAdapter,
@@ -32,6 +37,7 @@ type Deps = IdentityDeps & {
   gameStore: GameStore;
   engagementStore: EngagementStore;
   entitlementsStore: EntitlementsStore;
+  progressStore: ProgressStore;
   rng?: Rng;
 };
 
@@ -39,6 +45,11 @@ export function createApp(deps: Deps) {
   const identity = createIdentityHttp(deps);
   const engagement = createEngagement(deps.engagementStore);
   const entitlements = createEntitlements(deps.entitlementsStore);
+  const progress = createProgressHttp({
+    store: deps.progressStore,
+    getEngagement: engagement.getView,
+    isPremium: entitlements.isPremium,
+  });
   const game = createGameHttp({
     store: deps.gameStore,
     getReward: engagement.getReward,
@@ -48,7 +59,7 @@ export function createApp(deps: Deps) {
 
   const app = new Hono<AppEnv>().basePath('/api');
   app.use(tracerMiddleware({ adapter: deps.adapter, minLevel: deps.logLevel }));
-  app.use(requestBus([engagement.subscribe]));
+  app.use(requestBus([engagement.subscribe, progress.subscribe]));
   app.onError(handleError);
   app.notFound(handleNotFound);
 
@@ -59,6 +70,11 @@ export function createApp(deps: Deps) {
   app.delete('/me', identity.requireUser, identity.deleteMe);
   app.get('/me/engagement', identity.requireUser, engagement.view);
   app.get('/me/entitlements', identity.requireUser, entitlements.view);
+  app.put('/me/test-date', identity.requireUser, progress.setTestDate);
+  app.get('/me/readiness', identity.requireUser, progress.readiness);
+  app.get('/me/progress', identity.requireUser, progress.view);
+  app.get('/me/stats', identity.requireUser, progress.stats);
+  app.get('/me/plan', identity.requireUser, progress.plan);
 
   app.post('/sessions', identity.requireUser, game.start);
   app.post('/sessions/:id/complete', identity.requireUser, game.complete);
@@ -84,6 +100,7 @@ if (typeof Deno !== 'undefined') {
       gameStore: createSupabaseGameStore(supabase),
       engagementStore: createSupabaseEngagementStore(supabase),
       entitlementsStore: createSupabaseEntitlementsStore(supabase),
+      progressStore: createSupabaseProgressStore(supabase),
     }).fetch,
   );
 }

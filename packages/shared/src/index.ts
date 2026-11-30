@@ -108,9 +108,52 @@ export type EngagementView = {
   streak: { days: number; activeToday: boolean };
   dailyGoal: { correct: number; target: number; reached: boolean };
   sprintRecord: number;
+  totalCorrect: number;
   medals: (Medal & { earned: boolean })[];
   sax: { headScale: number; asleep: boolean };
 };
 
 /** GET /api/me/entitlements?timezone=… */
 export type Entitlements = { premium: boolean; fullTestsLeft: number | null };
+
+// --- Progress ---
+
+/** PUT /api/me/test-date — a future day, or null to remove it. */
+export type TestDateRequest = { date: string | null; timezone?: string };
+export type TestDateResponse = { testDate: string | null };
+
+/** GET /api/me/readiness?timezone=… (everyone, home screen). All null without a test date. */
+export type Readiness = { testDate: string | null; daysLeft: number | null; score: number | null };
+
+/** GET /api/me/progress?timezone=… (registered players). */
+export type ProgressView = {
+  level: number;
+  title: string;
+  xp: number;
+  totalCorrect: number;
+  streak: number;
+  sprintRecord: number;
+  medals: Medal[];
+  history: { day: string; sessions: number; answered: number; correct: number }[];
+};
+
+/** GET /api/me/stats?timezone=… (Premium). Rates in %, null without answers. */
+export type CategoryStatsView = {
+  category: Category;
+  answered: number;
+  correct: number;
+  rate: number | null;
+  trend: { day: string; rate: number | null }[];
+}[];
+
+/** GET /api/me/plan?timezone=… (Premium). */
+export type PlanView = {
+  testDate: string | null;
+  days: {
+    day: string;
+    tasks: (
+      | { kind: 'daily' | 'sprint' | 'full_test'; done: boolean }
+      | { kind: 'training'; category: Category; done: boolean }
+    )[];
+  }[];
+};

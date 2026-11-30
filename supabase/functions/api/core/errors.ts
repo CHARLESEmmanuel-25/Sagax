@@ -2,6 +2,8 @@ const STATUS = {
   invalid_input: 400,
   unauthorized: 401,
   forbidden: 403,
+  account_required: 403,
+  premium_required: 403,
   not_found: 404,
   conflict: 409,
   quota_exceeded: 403,

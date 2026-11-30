@@ -56,3 +56,15 @@
 - [x] Test complet : 1 par semaine en gratuit, illimité en Premium (F17, F33) — module entitlements
 
 ⏸
+
+## 7. progress
+
+- [x] Date du test : enregistrer / effacer, date future uniquement (F03)
+- [x] progress écoute session.completed : historique par jour (séances, réponses, bonnes réponses, modes joués) et réussite par catégorie, dans ses propres tables
+- [x] GET progression (inscrits) : niveau, bonnes réponses au total, série, record de Sprint, médailles, historique sur 30 jours (F26)
+- [x] Statistiques par catégorie (Premium) : taux de réussite et tendance sur 7 jours ; aperçu verrouillé sinon (F27)
+- [x] Compte à rebours « J-X » + score de préparation sur 100, calculé sur la réussite récente par catégorie ; masqué sans date (F28)
+- [x] Plan jusqu'au test (Premium) : 3 tâches par jour, cochées automatiquement quand elles sont faites (F29)
+- [x] Tests par module + bout en bout
+
+⏸
