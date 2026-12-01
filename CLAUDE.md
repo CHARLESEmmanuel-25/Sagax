@@ -11,6 +11,6 @@ Les consignes du projet sont dans [README.md](README.md).
 
 ## Branches et déploiement
 
-- Une branche par chantier (`feat/…`), fusionnée dans **`develop`** par pull request : c'est la **préprod**, déployée automatiquement (workflow `deploy`).
-- **`main`** est la **production** : elle ne reçoit que `develop`, par pull request (le job `main-from-develop` refuse toute autre branche), puis se déploie après validation.
-- Le déploiement passe toujours par `npm run check`, puis les migrations (simulation puis application) et la fonction `api`. Les secrets sont dans les environnements GitHub `preprod` et `production`.
+- Une branche par chantier (`feat/…`), fusionnée dans **`develop`** (préprod) par pull request.
+- **`main`** est la **production** : elle ne reçoit que `develop`, par pull request (le job `main-from-develop` de `check.yml` refuse toute autre branche).
+- La CI (`check.yml`) ne fait que vérifier, sans aucun secret. **Pas de déploiement depuis GitHub pour l'instant** : on déploie depuis le Mac, après `supabase login`, avec `npx supabase db push` et `npx supabase functions deploy api`.
