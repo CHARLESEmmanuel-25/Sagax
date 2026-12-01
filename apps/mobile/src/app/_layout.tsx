@@ -35,7 +35,7 @@ export default function RootLayout() {
         <View style={styles.center}>
           {status !== 'failed' ? (
             <>
-              <ActivityIndicator color={colors.blue} />
+              <ActivityIndicator color={colors.bleu} />
               <Text style={styles.text}>Sax se réveille…</Text>
             </>
           ) : (
@@ -59,13 +59,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing(3),
-    backgroundColor: colors.background,
+    backgroundColor: colors.fond,
     padding: spacing(6),
   },
   title: { fontSize: 22, fontWeight: '800', color: colors.ink },
-  text: { fontSize: 16, color: colors.muted, textAlign: 'center' },
+  text: { fontSize: 16, color: colors.inkMuted, textAlign: 'center' },
   button: {
-    backgroundColor: colors.blue,
+    backgroundColor: colors.bleu,
     paddingVertical: spacing(3),
     paddingHorizontal: spacing(8),
     borderRadius: 14,

@@ -68,6 +68,8 @@ export default tseslint.config(
       'supabase/.temp',
       'apps/mobile/.expo',
       'apps/mobile/dist',
+      'apps/mobile/metro.config.js', // CommonJS, required by Metro
+      'docs',
     ],
   },
   js.configs.recommended,

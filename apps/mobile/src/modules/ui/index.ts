@@ -1,17 +1,30 @@
-// Public API of the ui module (brand chart and shared components).
+// Public API of the ui module (design tokens and components of docs/design/charte).
 export {
+  Answer,
   Blurred,
-  Body,
   Button,
   Card,
   Chip,
-  Choice,
-  Label,
-  Mono,
+  Medal,
+  OopsPanel,
+  QuestionCard,
   Screen,
-  Segments,
-  Title,
-  type ChoiceState,
+  SegmentBar,
+  Txt,
+  type AnswerState,
 } from './components.tsx';
 export { useAppFonts } from './fonts.ts';
-export { colors, fonts, radius, spacing } from './theme.ts';
+export {
+  EXTRUDE,
+  colors,
+  fonts,
+  radius,
+  shadows,
+  spacing,
+  type,
+  type ColorToken,
+  type TypeToken,
+} from './theme.ts';
+export { default as StairsHome } from './assets/escalier-accueil.svg';
+export { default as StairsWelcome } from './assets/escalier-bienvenue.svg';
+export { default as StairsPremium } from './assets/escalier-premium.svg';

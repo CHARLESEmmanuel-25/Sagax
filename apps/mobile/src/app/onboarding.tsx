@@ -2,17 +2,7 @@ import type { TestType } from '@sagax/shared';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import {
-  Body,
-  Button,
-  Mono,
-  Screen,
-  Title,
-  colors,
-  fonts,
-  radius,
-  spacing,
-} from '../modules/ui/index.ts';
+import { Txt, Button, Screen, colors, fonts, radius, spacing } from '../modules/ui/index.ts';
 import { useServices } from '../services-context.tsx';
 
 const TEST_TYPES: { type: TestType; title: string; detail: string }[] = [
@@ -36,17 +26,17 @@ export default function Onboarding() {
     return (
       <Screen>
         <View style={styles.welcome}>
-          <Mono size={16} color={colors.blue}>
+          <Txt v="data" color="bleu">
             Sagax
-          </Mono>
-          <Title size={40}>Monte d’un niveau chaque jour.</Title>
-          <Body muted>
+          </Txt>
+          <Txt v="display">Monte d’un niveau chaque jour.</Txt>
+          <Txt color="inkMuted">
             Entraîne-toi aux tests d’aptitude des recruteurs : logique, verbal, calcul, déduction. 3
             minutes par jour.
-          </Body>
+          </Txt>
         </View>
         <View style={styles.footer}>
-          <Button label="Commencer" onPress={() => setStep('type')} />
+          <Button onPress={() => setStep('type')}>Commencer</Button>
           <Text style={styles.small}>
             Score d’entraînement indicatif : ce n’est pas un test de QI officiel.
           </Text>
@@ -58,8 +48,10 @@ export default function Onboarding() {
   return (
     <Screen>
       <View style={styles.top}>
-        <Mono color={colors.muted}>1/3</Mono>
-        <Title>Quel test prépares-tu ?</Title>
+        <Txt v="data" color="inkMuted">
+          1/3
+        </Txt>
+        <Txt v="display">Quel test prépares-tu ?</Txt>
         {TEST_TYPES.map((t) => (
           <Pressable
             key={t.type}
@@ -74,7 +66,9 @@ export default function Onboarding() {
         ))}
       </View>
       <View style={styles.footer}>
-        <Button label="Continuer" onPress={goToPlacement} disabled={!type} />
+        <Button onPress={goToPlacement} disabled={!type}>
+          Continuer
+        </Button>
       </View>
     </Screen>
   );
@@ -84,17 +78,17 @@ const styles = StyleSheet.create({
   welcome: { flex: 1, justifyContent: 'center', gap: spacing(4) },
   top: { flex: 1, gap: spacing(3), paddingTop: spacing(6) },
   footer: { gap: spacing(3), paddingBottom: spacing(4) },
-  small: { fontFamily: fonts.text, fontSize: 12, color: colors.muted, textAlign: 'center' },
+  small: { fontFamily: fonts.inter500, fontSize: 12, color: colors.inkMuted, textAlign: 'center' },
   option: {
     backgroundColor: colors.surface,
-    borderRadius: radius,
+    borderRadius: radius.sm,
     borderWidth: 2,
     borderBottomWidth: 4,
-    borderColor: colors.line,
+    borderColor: colors.trait,
     padding: spacing(4),
     gap: 2,
   },
-  optionSelected: { borderColor: colors.blue, backgroundColor: colors.blueSoft },
-  optionTitle: { fontFamily: fonts.heading, fontSize: 17, color: colors.ink },
-  optionDetail: { fontFamily: fonts.text, fontSize: 14, color: colors.muted },
+  optionSelected: { borderColor: colors.bleu, backgroundColor: colors.bleuSoft },
+  optionTitle: { fontFamily: fonts.rubik700, fontSize: 17, color: colors.ink },
+  optionDetail: { fontFamily: fonts.inter500, fontSize: 14, color: colors.inkMuted },
 });

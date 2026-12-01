@@ -9,3 +9,4 @@ export {
   type SayOptions,
   type Variables,
 } from './sax.ts';
+export { Sax } from './Sax.tsx';

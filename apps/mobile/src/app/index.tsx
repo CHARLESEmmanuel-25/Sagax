@@ -26,10 +26,10 @@ export default function Entry() {
         flex: 1,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: colors.background,
+        backgroundColor: colors.fond,
       }}
     >
-      <ActivityIndicator color={colors.blue} />
+      <ActivityIndicator color={colors.bleu} />
     </View>
   );
 }

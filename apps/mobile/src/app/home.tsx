@@ -13,15 +13,12 @@ import {
 import { buildHome, type HomeView } from '../modules/engagement/index.ts';
 import { CATEGORY_LABELS } from '../modules/game/index.ts';
 import {
-  Body,
+  Txt,
   Button,
   Card,
   Chip,
-  Label,
-  Mono,
   Screen,
-  Segments,
-  Title,
+  SegmentBar,
   colors,
   fonts,
   radius,
@@ -56,9 +53,9 @@ export default function Home() {
     return (
       <Screen>
         <View style={styles.center}>
-          <Title size={24}>Oups, l’accueil n’a pas chargé.</Title>
-          <Body muted>Sax a perdu le fil. On réessaie ?</Body>
-          <Button label="Réessayer" onPress={load} />
+          <Txt v="titre">Oups, l’accueil n’a pas chargé.</Txt>
+          <Txt color="inkMuted">Sax a perdu le fil. On réessaie ?</Txt>
+          <Button onPress={load}>Réessayer</Button>
         </View>
       </Screen>
     );
@@ -67,7 +64,7 @@ export default function Home() {
     return (
       <Screen>
         <View style={styles.center}>
-          <ActivityIndicator color={colors.blue} />
+          <ActivityIndicator color={colors.bleu} />
         </View>
       </Screen>
     );
@@ -94,47 +91,52 @@ export default function Home() {
     <Screen>
       <ScrollView contentContainerStyle={styles.body}>
         <View style={styles.row}>
-          <Title>Sagax</Title>
+          <Txt v="display">Sagax</Txt>
           <View style={styles.chips}>
-            <Chip tone="gold" label={`SÉRIE ${home.streak}`} />
-            <Chip label={`NIV. ${home.level}`} />
+            <Chip tone="or">{`SÉRIE ${home.streak}`}</Chip>
+            <Chip>{`NIV. ${home.level}`}</Chip>
           </View>
         </View>
 
         {home.testCard && (
           <View style={styles.testCard}>
-            <Label color={colors.gold}>{home.testCard.label}</Label>
+            <Txt v="data" color="or">
+              {home.testCard.label}
+            </Txt>
             <Text style={styles.countdown}>{home.testCard.countdown}</Text>
             <Text style={styles.readiness}>{`Préparation ${home.testCard.readiness}/100`}</Text>
-            <Segments
+            <SegmentBar
               total={10}
-              filled={Math.round(home.testCard.readiness / 10)}
-              color={colors.gold}
+              value={Math.round(home.testCard.readiness / 10)}
+              tone="or"
+              label={`${home.testCard.readiness}/100`}
             />
           </View>
         )}
 
         <View style={{ gap: spacing(2) }}>
           <View style={styles.row}>
-            <Body bold>Objectif du jour</Body>
-            <Mono>{home.goal.label}</Mono>
+            <Txt v="label">Objectif du jour</Txt>
+            <Txt v="data">{home.goal.label}</Txt>
           </View>
-          <Segments total={home.goal.target} filled={home.goal.correct} />
-          {home.goal.message && <Body muted>{home.goal.message}</Body>}
+          <SegmentBar total={home.goal.target} value={home.goal.correct} />
+          {home.goal.message && <Txt color="inkMuted">{home.goal.message}</Txt>}
         </View>
 
         <Card style={{ gap: spacing(3) }}>
-          <Label>Séance du jour · 3 min</Label>
-          <Title size={24}>10 questions sur tes points faibles</Title>
-          {home.priority ? <Body muted>{home.priority}</Body> : null}
-          <Button label="Commencer la séance" onPress={() => router.push('/session/daily')} />
+          <Txt v="data" color="bleuText">
+            Séance du jour · 3 min
+          </Txt>
+          <Txt v="titre">10 questions sur tes points faibles</Txt>
+          {home.priority ? <Txt color="inkMuted">{home.priority}</Txt> : null}
+          <Button onPress={() => router.push('/session/daily')}>Commencer la séance</Button>
         </Card>
 
         <View style={styles.tiles}>
           <Tile
             title="Sprint 60 s"
             detail={home.sprintRecord}
-            tone="gold"
+            tone="or"
             onPress={() => router.push('/session/sprint')}
           />
           <Tile title="Test complet" detail={home.fullTest.label} onPress={startFullTest} />
@@ -154,7 +156,7 @@ function Tile({
   title: string;
   detail: string;
   onPress: () => void;
-  tone?: 'gold';
+  tone?: 'or';
 }) {
   return (
     <Pressable
@@ -162,11 +164,11 @@ function Tile({
       onPress={onPress}
       style={[
         styles.tile,
-        tone === 'gold' && { backgroundColor: colors.gold, borderColor: colors.goldDark },
+        tone === 'or' && { backgroundColor: colors.or, borderColor: colors.orDeep },
       ]}
     >
       <Text style={styles.tileTitle}>{title}</Text>
-      <Mono size={11}>{detail}</Mono>
+      <Txt v="legende">{detail}</Txt>
     </Pressable>
   );
 }
@@ -177,27 +179,27 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   chips: { flexDirection: 'row', gap: spacing(2) },
   testCard: {
-    backgroundColor: colors.blue,
-    borderRadius: radius + 4,
+    backgroundColor: colors.bleu,
+    borderRadius: radius.md,
     padding: spacing(5),
     gap: spacing(2),
     borderBottomWidth: 4,
-    borderBottomColor: colors.blueDark,
+    borderBottomColor: colors.bleuDeep,
   },
-  countdown: { fontFamily: fonts.title, fontSize: 36, color: colors.surface },
-  readiness: { fontFamily: fonts.text, fontSize: 15, color: colors.surface },
+  countdown: { fontFamily: fonts.rubik800, fontSize: 36, color: colors.surface },
+  readiness: { fontFamily: fonts.inter500, fontSize: 15, color: colors.surface },
   tiles: { flexDirection: 'row', gap: spacing(3) },
   tile: {
     flex: 1,
     minHeight: 120,
     backgroundColor: colors.surface,
-    borderRadius: radius,
+    borderRadius: radius.sm,
     borderWidth: 2,
     borderBottomWidth: 4,
-    borderColor: colors.line,
+    borderColor: colors.trait,
     padding: spacing(3),
     gap: spacing(2),
     justifyContent: 'space-between',
   },
-  tileTitle: { fontFamily: fonts.heading, fontSize: 16, color: colors.ink },
+  tileTitle: { fontFamily: fonts.rubik700, fontSize: 16, color: colors.ink },
 });

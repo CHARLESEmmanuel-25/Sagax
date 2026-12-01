@@ -4,15 +4,12 @@ import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { buildResult, getFinished, type Mistake } from '../modules/game/index.ts';
 import {
   Blurred,
-  Body,
+  Txt,
   Button,
   Card,
   Chip,
-  Label,
-  Mono,
   Screen,
-  Segments,
-  Title,
+  SegmentBar,
   colors,
   fonts,
   spacing,
@@ -48,26 +45,26 @@ export default function Result() {
 
   const mistakesCard = (
     <Card style={{ gap: spacing(3) }}>
-      <Label>
+      <Txt v="data" color="bleuText">
         {view.mistakes.length === 0
           ? 'Aucune erreur'
           : `Tes ${view.mistakes.length} erreur${view.mistakes.length > 1 ? 's' : ''}`}
-      </Label>
+      </Txt>
       {view.mistakes.map((m: Mistake) => (
         <View key={m.questionId} style={styles.mistake}>
-          <Body bold>{m.prompt}</Body>
+          <Txt v="label">{m.prompt}</Txt>
           <Text style={styles.yours}>
             {m.yourAnswer ? `Ta réponse : ${m.yourAnswer}` : 'Pas de réponse'}
           </Text>
           {m.explanationVisible ? (
-            <Body>{`Bonne réponse : ${m.rightAnswer}. ${m.explanation ?? ''}`}</Body>
+            <Txt>{`Bonne réponse : ${m.rightAnswer}. ${m.explanation ?? ''}`}</Txt>
           ) : (
             <Blurred />
           )}
         </View>
       ))}
       {view.invite && view.mistakes.length > 0 && (
-        <Body muted>Les explications sont réservées aux inscrits.</Body>
+        <Txt color="inkMuted">Les explications sont réservées aux inscrits.</Txt>
       )}
     </Card>
   );
@@ -77,31 +74,36 @@ export default function Result() {
       <Screen>
         <ScrollView contentContainerStyle={styles.body}>
           <View style={styles.row}>
-            <Title>Ton résultat</Title>
-            <Chip label={`${score.total} QUESTIONS`} />
+            <Txt v="display">Ton résultat</Txt>
+            <Chip>{`${score.total} QUESTIONS`}</Chip>
           </View>
-          <Mono size={56}>{`${score.percent} %`}</Mono>
-          <Body>{`${score.correct} bonne${score.correct > 1 ? 's' : ''} réponse${score.correct > 1 ? 's' : ''} sur ${score.total}${summary.startingLevel ? ` · niveau de départ ${summary.startingLevel}` : ''}`}</Body>
+          <Txt v="chiffre">{`${score.percent} %`}</Txt>
+          <Txt>{`${score.correct} bonne${score.correct > 1 ? 's' : ''} réponse${score.correct > 1 ? 's' : ''} sur ${score.total}${summary.startingLevel ? ` · niveau de départ ${summary.startingLevel}` : ''}`}</Txt>
           <Card style={{ gap: spacing(3) }}>
             {view.categories.map((c) => (
               <View key={c.category} style={{ gap: spacing(1.5) }}>
                 <View style={styles.row}>
-                  <Body>{c.label}</Body>
-                  <Mono>{`${c.percent} %`}</Mono>
+                  <Txt>{c.label}</Txt>
+                  <Txt v="data">{`${c.percent} %`}</Txt>
                 </View>
-                <Segments total={10} filled={Math.round(c.percent / 10)} />
+                <SegmentBar
+                  total={10}
+                  value={Math.round(c.percent / 10)}
+                  label={`${c.percent} %`}
+                />
               </View>
             ))}
           </Card>
           {mistakesCard}
         </ScrollView>
         <View style={styles.footer}>
-          {view.invite ? <Button label={view.invite} onPress={inviteSoon} /> : null}
+          {view.invite ? <Button onPress={inviteSoon}>{view.invite}</Button> : null}
           <Button
-            variant={view.invite ? 'ghost' : 'primary'}
-            label={view.invite ? 'Plus tard' : 'Continuer'}
+            variant={view.invite ? 'secondary' : 'primary'}
             onPress={() => router.replace('/home')}
-          />
+          >
+            {view.invite ? 'Plus tard' : 'Continuer'}
+          </Button>
         </View>
       </Screen>
     );
@@ -110,28 +112,25 @@ export default function Result() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.body}>
-        <Title>Séance terminée</Title>
-        <Mono size={64}>{`${score.correct}/${score.total}`}</Mono>
+        <Txt v="display">Séance terminée</Txt>
+        <Txt v="chiffre">{`${score.correct}/${score.total}`}</Txt>
         <View style={styles.chips}>
-          <Chip tone="gold" label={`+${reward.xp.total} XP`} />
-          <Chip
-            tone="gold"
-            label={`${reward.streak.days} JOUR${reward.streak.days > 1 ? 'S' : ''}`}
-          />
-          <Chip label={`OBJECTIF ${reward.dailyGoal.correct}/${reward.dailyGoal.target}`} />
+          <Chip tone="or">{`+${reward.xp.total} XP`}</Chip>
+          <Chip tone="or">{`${reward.streak.days} JOUR${reward.streak.days > 1 ? 'S' : ''}`}</Chip>
+          <Chip>{`OBJECTIF ${reward.dailyGoal.correct}/${reward.dailyGoal.target}`}</Chip>
         </View>
         <View style={{ gap: spacing(2) }}>
           <View style={styles.row}>
-            <Body bold>{`Niveau ${reward.level.level} · ${reward.level.title}`}</Body>
-            <Mono size={13}>
+            <Txt v="label">{`Niveau ${reward.level.level} · ${reward.level.title}`}</Txt>
+            <Txt v="legende">
               {reward.level.nextLevelXp
                 ? `${reward.level.xp}/${reward.level.nextLevelXp} XP`
                 : `${reward.level.xp} XP`}
-            </Mono>
+            </Txt>
           </View>
-          <Segments
+          <SegmentBar
             total={10}
-            filled={
+            value={
               reward.level.nextLevelXp
                 ? Math.floor(
                     (10 * (reward.level.xp - reward.level.levelStartXp)) /
@@ -142,25 +141,23 @@ export default function Result() {
           />
         </View>
         {reward.newMedals.map((m) => (
-          <Card key={m.id} style={{ backgroundColor: colors.goldSoft, borderColor: colors.gold }}>
-            <Body bold>{`Nouvelle médaille : ${m.title}`}</Body>
+          <Card key={m.id} style={{ backgroundColor: colors.orSoft, borderColor: colors.or }}>
+            <Txt v="label">{`Nouvelle médaille : ${m.title}`}</Txt>
           </Card>
         ))}
         {reward.sprintRecord?.isNew && (
-          <Chip tone="blue" label={`NOUVEAU RECORD : ${reward.sprintRecord.best}`} />
+          <Chip tone="bleu">{`NOUVEAU RECORD : ${reward.sprintRecord.best}`}</Chip>
         )}
         {showCorrection && mistakesCard}
       </ScrollView>
       <View style={[styles.row, styles.footer]}>
         <View style={{ flex: 1 }}>
-          <Button
-            variant="secondary"
-            label={showCorrection ? 'Masquer' : 'Correction'}
-            onPress={() => setShowCorrection((v) => !v)}
-          />
+          <Button variant="secondary" onPress={() => setShowCorrection((v) => !v)}>
+            {showCorrection ? 'Masquer' : 'Correction'}
+          </Button>
         </View>
         <View style={{ flex: 1 }}>
-          <Button label="Continuer" onPress={() => router.replace('/home')} />
+          <Button onPress={() => router.replace('/home')}>Continuer</Button>
         </View>
       </View>
     </Screen>
@@ -179,9 +176,9 @@ const styles = StyleSheet.create({
   mistake: {
     gap: spacing(1),
     borderTopWidth: 1,
-    borderTopColor: colors.line,
+    borderTopColor: colors.trait,
     paddingTop: spacing(3),
   },
-  yours: { fontFamily: fonts.textBold, fontSize: 15, color: colors.violet },
+  yours: { fontFamily: fonts.inter600, fontSize: 15, color: colors.violet },
   footer: { gap: spacing(2), paddingBottom: spacing(3) },
 });

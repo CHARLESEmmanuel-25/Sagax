@@ -20,20 +20,17 @@ import {
 } from '../../modules/game/index.ts';
 import {
   Blurred,
-  Body,
+  Txt,
   Button,
   Card,
   Chip,
-  Choice,
-  Label,
-  Mono,
+  Answer,
   Screen,
-  Segments,
-  Title,
+  SegmentBar,
   colors,
   fonts,
   spacing,
-  type ChoiceState,
+  type AnswerState,
 } from '../../modules/ui/index.ts';
 import { useServices } from '../../services-context.tsx';
 
@@ -135,8 +132,8 @@ export default function SessionScreen() {
     return (
       <Screen>
         <View style={styles.center}>
-          <Title size={24}>{problem}</Title>
-          <Button label="Retour à l’accueil" onPress={() => router.replace('/home')} />
+          <Txt v="titre">{problem}</Txt>
+          <Button onPress={() => router.replace('/home')}>Retour à l’accueil</Button>
         </View>
       </Screen>
     );
@@ -146,16 +143,16 @@ export default function SessionScreen() {
     return (
       <Screen>
         <View style={styles.center}>
-          <ActivityIndicator color={colors.blue} />
+          <ActivityIndicator color={colors.bleu} />
         </View>
       </Screen>
     );
   }
 
   const feedback = run.last;
-  const state = (i: number): ChoiceState => {
+  const state = (i: number): AnswerState => {
     if (!feedback) return selected === i ? 'selected' : 'idle';
-    if (i === feedback.rightIndex) return 'right';
+    if (i === feedback.rightIndex) return 'correct';
     if (i === feedback.choiceIndex) return 'wrong';
     return 'idle';
   };
@@ -167,7 +164,7 @@ export default function SessionScreen() {
       : `${String(Math.floor(secondsLeft / 60)).padStart(2, '0')}:${String(secondsLeft % 60).padStart(2, '0')}`;
 
   return (
-    <Screen tint={showOups ? colors.violetSoft : colors.background}>
+    <Screen tint={showOups ? 'violetSoft' : 'fond'}>
       <View style={styles.header}>
         <Pressable
           accessibilityRole="button"
@@ -177,50 +174,53 @@ export default function SessionScreen() {
           <Text style={styles.close}>✕</Text>
         </Pressable>
         <View style={styles.headerRight}>
-          {clock && <Mono size={16}>{clock}</Mono>}
+          {clock && <Txt v="data">{clock}</Txt>}
           {rules.feedback && (
-            <Chip tone={run.combo >= 3 ? 'gold' : 'neutral'} label={comboLabel(run.combo)} />
+            <Chip tone={run.combo >= 3 ? 'or' : 'neutral'}>{comboLabel(run.combo)}</Chip>
           )}
         </View>
       </View>
       <View style={styles.progress}>
         <View style={{ flex: 1 }}>
-          <Segments total={run.questions.length} filled={run.index + (feedback ? 1 : 0)} />
+          <SegmentBar total={run.questions.length} value={run.index + (feedback ? 1 : 0)} />
         </View>
-        <Mono
-          size={13}
-        >{`Q ${String(run.index + 1).padStart(2, '0')}/${run.questions.length}`}</Mono>
+        <Txt v="legende">{`Q ${String(run.index + 1).padStart(2, '0')}/${run.questions.length}`}</Txt>
       </View>
 
       <ScrollView contentContainerStyle={styles.body}>
         <Card>
-          <Label>{CATEGORY_LABELS[question.category]}</Label>
+          <Txt v="data" color="bleuText">
+            {CATEGORY_LABELS[question.category]}
+          </Txt>
           <Text style={styles.prompt}>{question.prompt}</Text>
         </Card>
         <View style={styles.choices}>
           {question.choices.map((c, i) => (
-            <Choice
+            <Answer
               key={i}
-              index={i}
-              label={c}
+              index={(i + 1) as 1 | 2 | 3 | 4}
               state={state(i)}
               disabled={!!feedback}
               onPress={() => setSelected(i)}
-            />
+            >
+              {c}
+            </Answer>
           ))}
         </View>
 
         {showOups && (
           <View style={styles.oups}>
-            <Title size={24}>Oups ! Même les renards se trompent.</Title>
+            <Txt v="titre">Oups ! Même les renards se trompent.</Txt>
             <Card>
               <View style={styles.tipHeader}>
-                <Label color={colors.violet}>L’astuce</Label>
-                {tipXp && <Chip tone="gold" label="+2 XP CURIOSITÉ" />}
+                <Txt v="data" color="violet">
+                  L’astuce
+                </Txt>
+                {tipXp && <Chip tone="or">+2 XP CURIOSITÉ</Chip>}
               </View>
-              {access.visible ? <Body>{question.explanation}</Body> : <Blurred />}
+              {access.visible ? <Txt>{question.explanation}</Txt> : <Blurred />}
               {!access.visible && (
-                <Body muted>{`${INVITE} : crée ton compte pour lire les astuces.`}</Body>
+                <Txt color="inkMuted">{`${INVITE} : crée ton compte pour lire les astuces.`}</Txt>
               )}
             </Card>
           </View>
@@ -229,13 +229,11 @@ export default function SessionScreen() {
 
       <View style={styles.footer}>
         {showOups ? (
-          <Button label="Compris, on continue" onPress={() => advance(run)} />
+          <Button onPress={() => advance(run)}>Compris, on continue</Button>
         ) : !feedback ? (
-          <Button
-            label={mode === 'full_test' ? 'Suivante' : 'Valider'}
-            onPress={validate}
-            disabled={selected === null}
-          />
+          <Button onPress={validate} disabled={selected === null}>
+            {mode === 'full_test' ? 'Suivante' : 'Valider'}
+          </Button>
         ) : null}
         {rules.hint && <Text style={styles.hint}>{rules.hint}</Text>}
       </View>
@@ -256,7 +254,7 @@ const styles = StyleSheet.create({
   progress: { flexDirection: 'row', alignItems: 'center', gap: spacing(3), marginTop: spacing(4) },
   body: { gap: spacing(4), paddingVertical: spacing(4) },
   prompt: {
-    fontFamily: fonts.heading,
+    fontFamily: fonts.rubik700,
     fontSize: 24,
     lineHeight: 31,
     color: colors.ink,
@@ -271,5 +269,5 @@ const styles = StyleSheet.create({
     marginBottom: spacing(2),
   },
   footer: { gap: spacing(2), paddingBottom: spacing(3) },
-  hint: { fontFamily: fonts.text, fontSize: 13, color: colors.muted, textAlign: 'center' },
+  hint: { fontFamily: fonts.inter500, fontSize: 13, color: colors.inkMuted, textAlign: 'center' },
 });
