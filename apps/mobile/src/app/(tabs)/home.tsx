@@ -8,6 +8,7 @@ import {
   type HomeView,
   type Task,
 } from '../../modules/engagement/index.ts';
+import { useAmbientMusic } from '../../modules/feedback/index.ts';
 import { CATEGORY_LABELS } from '../../modules/game/index.ts';
 import { Sax, homeSituation, sax, type Said } from '../../modules/mascot/index.ts';
 import {
@@ -37,6 +38,7 @@ export default function Home() {
   const { api, tasks, tracer } = useServices();
   const [data, setData] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
+  useAmbientMusic();
 
   const load = useCallback(() => {
     setFailed(false);

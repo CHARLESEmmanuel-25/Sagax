@@ -15,6 +15,7 @@ export {
   sessionXp,
   startRun,
   toCompleteRequest,
+  withFinalSuccess,
   type Feedback,
   type ModeRules,
   type Run,

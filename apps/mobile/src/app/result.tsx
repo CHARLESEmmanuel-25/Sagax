@@ -2,6 +2,7 @@ import { Redirect } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { rememberLevel } from '../modules/engagement/index.ts';
+import { feedback as fx, useAmbientMusic } from '../modules/feedback/index.ts';
 import { Sax, endSituation, sax, type Mood, type Said } from '../modules/mascot/index.ts';
 import { buildResult, getFinished, type Mistake, type Run } from '../modules/game/index.ts';
 import {
@@ -10,12 +11,16 @@ import {
   Button,
   Card,
   Chip,
+  CubeRain,
+  FillBar,
+  Lively,
   Medal,
   SaxBubble,
   StairsHome,
   Screen,
   SegmentBar,
   colors,
+  useCountUp,
   goHome,
   spacing,
   type,
@@ -51,6 +56,32 @@ export default function Result() {
   useEffect(() => {
     if (mode) tasks.markDone(mode).catch((e: unknown) => tracer.error(e));
   }, [mode, tasks, tracer]);
+
+  // The reward, in order: the score counts up with a rising tick, victory sound; then the XP
+  // fills the level bar and Sax jumps; a new level or medal brings a jingle and a rain of cubes.
+  useAmbientMusic();
+  const summary0 = finished?.summary;
+  const counted = summary0 && summary0.mode !== 'placement' ? summary0.score.correct : 0;
+  const [stage, setStage] = useState<'count' | 'fill' | 'party'>('count');
+  const shown = useCountUp(counted, {
+    onStep: (p) => fx.tick(p),
+    onDone: () => {
+      if (counted > 0) fx.victory();
+      setStage('fill');
+    },
+  });
+  const celebrate =
+    !!summary0 && (summary0.reward.level.leveledUp || summary0.reward.newMedals.length > 0);
+  useEffect(() => {
+    if (stage !== 'fill' || !summary0) return;
+    const id = setTimeout(() => {
+      setStage('party');
+      if (summary0.mode === 'placement') fx.play('sessionEnd');
+      else if (summary0.reward.level.leveledUp) fx.play('levelUp');
+      else if (summary0.reward.newMedals.length > 0) fx.play('medal');
+    }, 900);
+    return () => clearTimeout(id);
+  }, [stage, summary0]);
 
   useEffect(() => {
     auth.ready().then(
@@ -132,12 +163,19 @@ export default function Result() {
   }
 
   const levelInfo = reward.level;
-  const levelSegments = levelInfo.nextLevelXp
-    ? Math.floor(
-        (10 * (levelInfo.xp - levelInfo.levelStartXp)) /
-          (levelInfo.nextLevelXp - levelInfo.levelStartXp),
-      )
-    : 10;
+  const inLevel = (xp: number) =>
+    levelInfo.nextLevelXp
+      ? Math.min(
+          1,
+          Math.max(
+            0,
+            (xp - levelInfo.levelStartXp) / (levelInfo.nextLevelXp - levelInfo.levelStartXp),
+          ),
+        )
+      : 1;
+  const levelTo = inLevel(levelInfo.xp);
+  // A new level starts its bar from empty.
+  const levelFrom = levelInfo.leveledUp ? 0 : inLevel(levelInfo.xp - reward.xp.total);
 
   return (
     <Screen>
@@ -146,9 +184,9 @@ export default function Result() {
         <Chip>{duration(finished.run)}</Chip>
       </View>
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-        <ResultStairs level={level} mood={said?.mood ?? 'joy'} />
+        <ResultStairs level={level} mood={said?.mood ?? 'joy'} jump={stage === 'party' ? 1 : 0} />
         <View style={styles.scoreRow}>
-          <Txt v="chiffre">{`${score.correct}/${score.total}`}</Txt>
+          <Txt v="chiffre">{`${shown}/${score.total}`}</Txt>
           {said && (
             <Txt v="label" style={styles.scoreLine}>
               {said.text}
@@ -174,7 +212,7 @@ export default function Result() {
                 : `${levelInfo.xp} XP`}
             </Txt>
           </View>
-          <SegmentBar total={10} value={levelSegments} hideValue />
+          <FillBar from={levelFrom} to={stage === 'count' ? levelFrom : levelTo} />
         </View>
         {reward.newMedals.map((m) => (
           <Medal key={m.id} title={`Nouvelle médaille : ${m.title}`} halo />
@@ -191,6 +229,7 @@ export default function Result() {
           <Button onPress={goHome}>Continuer</Button>
         </View>
       </View>
+      <CubeRain active={stage === 'party' && celebrate} />
     </Screen>
   );
 }
@@ -204,13 +243,15 @@ function duration(run: Run): string {
 /** escalier-accueil.svg is 390 × 230; Sax stands on the top step (x 225–267, top face at y 58). */
 const STAIRS = { width: 390, height: 230, saxHeight: 123, saxLeft: 206, saxTop: -57 } as const;
 
-function ResultStairs({ level, mood }: { level: number; mood: Mood }) {
+function ResultStairs({ level, mood, jump }: { level: number; mood: Mood; jump: number }) {
   const k = useWindowDimensions().width / STAIRS.width;
   return (
     <View style={[styles.stairs, { height: STAIRS.height * k }]}>
       <StairsHome width={STAIRS.width * k} height={STAIRS.height * k} />
       <View style={[styles.saxOnStairs, { left: STAIRS.saxLeft * k, top: STAIRS.saxTop * k }]}>
-        <Sax mood={mood} level={level} size={STAIRS.saxHeight * k} />
+        <Lively mood={mood} jump={jump}>
+          <Sax mood={mood} level={level} size={STAIRS.saxHeight * k} />
+        </Lively>
       </View>
     </View>
   );

@@ -2,6 +2,7 @@
 import { StyleSheet, View } from 'react-native';
 import { Sax, type Mood } from '../mascot/index.ts';
 import { Txt } from './components.tsx';
+import { Lively } from './motion.tsx';
 import { colors, radius, sizes, spacing } from './theme.ts';
 
 export function SaxBubble({
@@ -20,7 +21,9 @@ export function SaxBubble({
 }) {
   return (
     <View style={styles.row}>
-      <Sax mood={mood} level={level} size={size} />
+      <Lively mood={mood}>
+        <Sax mood={mood} level={level} size={size} />
+      </Lively>
       {text ? (
         <View
           accessibilityLiveRegion="polite"

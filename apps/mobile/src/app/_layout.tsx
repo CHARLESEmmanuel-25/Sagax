@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, StyleSheet, View } from 'react-native';
+import { feedback } from '../modules/feedback/index.ts';
 import { Sax } from '../modules/mascot/index.ts';
 import { Loading, Problem, colors, spacing, useAppFonts } from '../modules/ui/index.ts';
 import { services, ServicesProvider } from '../services-context.tsx';
@@ -25,6 +26,8 @@ export default function RootLayout() {
   }, []);
 
   useEffect(() => {
+    // Réglages (music, sounds, vibrations) drive the feedback from the first screen.
+    services.settings.load().then(feedback.configure, () => undefined);
     start();
     const sub = AppState.addEventListener('change', (s) => services.setForeground(s === 'active'));
     return () => sub.remove();

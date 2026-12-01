@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { feedback } from '../modules/feedback/index.ts';
 import { DEFAULT_SETTINGS, type Settings } from '../modules/settings/index.ts';
 import { Button, Card, Screen, TopBar, Txt, colors, sizes, spacing } from '../modules/ui/index.ts';
 import { useServices } from '../services-context.tsx';
@@ -22,7 +23,13 @@ export default function SettingsScreen() {
 
   function toggle(key: keyof Settings, on: boolean) {
     setValues((v) => ({ ...v, [key]: on }));
-    settings.set({ [key]: on }).then(setValues, (e: unknown) => tracer.error(e));
+    settings.set({ [key]: on }).then(
+      (saved) => {
+        setValues(saved);
+        feedback.configure(saved);
+      },
+      (e: unknown) => tracer.error(e),
+    );
   }
 
   function reset() {
@@ -38,6 +45,7 @@ export default function SettingsScreen() {
             try {
               await settings.clear();
               await tasks.clear();
+              feedback.configure(DEFAULT_SETTINGS);
               await auth.reset();
               await auth.ready();
               if (router.canDismiss()) router.dismissAll();

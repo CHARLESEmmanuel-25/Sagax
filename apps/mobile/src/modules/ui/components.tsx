@@ -17,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { Sax } from '../mascot/index.ts';
 import MedalEarned from './assets/medaille-obtenue.svg';
+import { feedback } from '../feedback/index.ts';
 import { Icon } from './icons.tsx';
 import MedalLocked from './assets/medaille-verrouillee.svg';
 import {
@@ -135,6 +136,7 @@ export function Button({
       accessibilityRole="button"
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
+      onPressIn={() => feedback.play('tap')}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
@@ -215,6 +217,7 @@ export function Answer({
         accessibilityRole="button"
         accessibilityLabel={`${index}. ${children}${a11y}`}
         disabled={disabled}
+        onPressIn={() => feedback.play('tap')}
         onPress={onPress}
         style={({ pressed }) => [
           styles.answer,

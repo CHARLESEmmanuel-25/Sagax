@@ -5,6 +5,7 @@ import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError } from '../../modules/api/index.ts';
 import { knownLevel } from '../../modules/engagement/index.ts';
+import { answerEvent, feedback as fx } from '../../modules/feedback/index.ts';
 import { sax, type Said } from '../../modules/mascot/index.ts';
 import {
   answer,
@@ -21,6 +22,7 @@ import {
   setFinished,
   startRun,
   toCompleteRequest,
+  withFinalSuccess,
   type Run,
 } from '../../modules/game/index.ts';
 import {
@@ -36,7 +38,9 @@ import {
   SaxBubble,
   Screen,
   SegmentBar,
+  Shake,
   Txt,
+  XpFloat,
   goBack,
   spacing,
   type AnswerState,
@@ -57,6 +61,8 @@ export default function SessionScreen() {
   const [secondsLeft, setSecondsLeft] = useState<number | null>(rules.timeLimitS);
   const [problem, setProblem] = useState<string | null>(null);
   const [tipXp, setTipXp] = useState(false);
+  const [float, setFloat] = useState({ id: 0, xp: 0 });
+  const [shake, setShake] = useState(0);
   const [said, setSaid] = useState<Said | null>(() =>
     mode === 'full_test' ? sax.say('beforeFullTest', {}, { fullTest: true }) : null,
   );
@@ -118,7 +124,8 @@ export default function SessionScreen() {
 
   const advance = useCallback(
     (r: Run) => {
-      const after = next(r);
+      // Every session ends on a success: a missed last question brings an easier one.
+      const after = next(withFinalSuccess(r));
       setSelected(null);
       setTipXp(false);
       setSaid(null);
@@ -136,6 +143,10 @@ export default function SessionScreen() {
     setRun(answered);
     const facts = answerFacts(answered, isAnonymous);
     setSaid(facts && sax.react(facts));
+    if (facts) fx.play(answerEvent(facts), { combo: answered.combo });
+    const gained = sessionXp(answered) - sessionXp(run);
+    if (gained > 0) setFloat({ id: Date.now(), xp: gained });
+    if (!answered.last?.correct) setShake((n) => n + 1);
     // Long enough to read Sax, except in the 60 s sprint.
     const pause = mode === 'sprint' ? 700 : 1400;
     if (answered.last?.correct || !rules.oupsPanel) setTimeout(() => advance(answered), pause);
@@ -184,7 +195,12 @@ export default function SessionScreen() {
               {comboLabel(run.combo)}
             </Chip>
           )}
-          {rules.feedback && <Chip>{`${xp} XP`}</Chip>}
+          {rules.feedback && (
+            <View>
+              <Chip>{`${xp} XP`}</Chip>
+              <XpFloat id={float.id} xp={float.xp} />
+            </View>
+          )}
         </View>
       </View>
       <View style={styles.progress}>
@@ -199,12 +215,14 @@ export default function SessionScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-        <QuestionCard
-          category={CATEGORY_LABELS[question.category]}
-          difficulty={question.difficulty}
-        >
-          {question.prompt}
-        </QuestionCard>
+        <Shake trigger={shake}>
+          <QuestionCard
+            category={CATEGORY_LABELS[question.category]}
+            difficulty={question.difficulty}
+          >
+            {question.prompt}
+          </QuestionCard>
+        </Shake>
         <View style={[styles.choices, showOups && styles.grid]}>
           {question.choices.map((c, i) => (
             <View key={i} style={showOups ? styles.half : undefined}>

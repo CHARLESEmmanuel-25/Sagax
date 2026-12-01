@@ -8,5 +8,5 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "include": ["src", "svg.d.ts", "expo-env.d.ts", ".expo/types/**/*.ts"]
+  "include": ["src", "svg.d.ts", "sounds.d.ts", "expo-env.d.ts", ".expo/types/**/*.ts"]
 }

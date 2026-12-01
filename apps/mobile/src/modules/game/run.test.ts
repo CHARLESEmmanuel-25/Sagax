@@ -3,6 +3,7 @@ import type { CreateSessionResponse, Question } from '@sagax/shared';
 import {
   answer,
   answerFacts,
+  withFinalSuccess,
   sessionXp,
   comboLabel,
   explanationAccess,
@@ -153,5 +154,50 @@ describe('sessionXp: XP shown live (same rule as the back)', () => {
     run = answer(next(run), 0, 1000); // wrong
     run = answer(next(run), 2, 1000); // right, fast → 15
     expect(sessionXp(run)).toBe(25);
+  });
+});
+
+describe('withFinalSuccess: every session ends on a success (SAX.md)', () => {
+  // q0..q3: answers 0,1,2,3; difficulties 1,2,3,3
+  const levels = (): CreateSessionResponse => {
+    const s = session('daily');
+    return {
+      ...s,
+      questions: s.questions.map((q, i) => ({ ...q, difficulty: ([1, 2, 3, 3] as const)[i] ?? 1 })),
+    };
+  };
+  const playTo = (choices: number[]) => {
+    let run = startRun(levels());
+    choices.forEach((c, i) => {
+      run = answer(run, c, 1000);
+      if (i < choices.length - 1) run = next(run);
+    });
+    return run;
+  };
+
+  it('last answer right: nothing added', () => {
+    const run = playTo([0, 1, 2, 3]);
+    expect(withFinalSuccess(run)).toBe(run);
+  });
+
+  it('last answer wrong: an easier question already found is added, not sent to the back', () => {
+    const run = withFinalSuccess(playTo([0, 0, 2, 0])); // q1 and q3 wrong
+    expect(run.questions).toHaveLength(5);
+    expect(run.questions[4]?.id).toBe('q0'); // right before, difficulty 1
+    const done = answer(next(run), 0, 1000);
+    expect(done.answers).toHaveLength(5);
+    expect(toCompleteRequest(done).answers).toHaveLength(4);
+    expect(sessionXp(done)).toBe(sessionXp(playTo([0, 0, 2, 0])));
+  });
+
+  it('not before the last question, at most 2 bonus questions, only daily and training', () => {
+    expect(withFinalSuccess(playTo([0, 0]))).toEqual(playTo([0, 0]));
+    let run = withFinalSuccess(playTo([1, 1, 1, 1]));
+    run = withFinalSuccess(answer(next(run), 3, 1000));
+    expect(run.questions).toHaveLength(6);
+    run = withFinalSuccess(answer(next(run), 3, 1000));
+    expect(run.questions).toHaveLength(6);
+    const sprint = { ...playTo([0, 0, 2, 0]), mode: 'sprint' as const };
+    expect(withFinalSuccess(sprint)).toBe(sprint);
   });
 });
