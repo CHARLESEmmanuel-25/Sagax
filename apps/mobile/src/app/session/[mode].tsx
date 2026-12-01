@@ -1,7 +1,7 @@
 import type { Category, Mode } from '@sagax/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ApiError } from '../../modules/api/index.ts';
 import {
   answer,
@@ -25,11 +25,15 @@ import {
   Card,
   Chip,
   Answer,
+  IconButton,
+  Loading,
+  Problem,
   Screen,
   SegmentBar,
   colors,
-  fonts,
+  goBack,
   spacing,
+  type,
   type AnswerState,
 } from '../../modules/ui/index.ts';
 import { useServices } from '../../services-context.tsx';
@@ -128,26 +132,15 @@ export default function SessionScreen() {
     }
   }
 
-  if (problem) {
-    return (
-      <Screen>
-        <View style={styles.center}>
-          <Txt v="titre">{problem}</Txt>
-          <Button onPress={() => router.replace('/home')}>Retour à l’accueil</Button>
-        </View>
-      </Screen>
-    );
-  }
+  if (problem) return <Problem title={problem} action="Retour" onPress={goBack} />;
   const question = run ? currentQuestion(run) : undefined;
-  if (!run || !question) {
-    return (
-      <Screen>
-        <View style={styles.center}>
-          <ActivityIndicator color={colors.bleu} />
-        </View>
-      </Screen>
-    );
-  }
+  if (!run || !question) return <Loading />;
+
+  const quit = () =>
+    Alert.alert('Quitter la séance ?', 'Tu vas perdre ta série en cours.', [
+      { text: 'Rester', style: 'cancel' },
+      { text: 'Quitter', style: 'destructive', onPress: goBack },
+    ]);
 
   const feedback = run.last;
   const state = (i: number): AnswerState => {
@@ -166,13 +159,7 @@ export default function SessionScreen() {
   return (
     <Screen tint={showOups ? 'violetSoft' : 'fond'}>
       <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Quitter la séance"
-          onPress={() => router.replace('/home')}
-        >
-          <Text style={styles.close}>✕</Text>
-        </Pressable>
+        <IconButton icon="close" label="Quitter la séance" onPress={quit} />
         <View style={styles.headerRight}>
           {clock && <Txt v="data">{clock}</Txt>}
           {rules.feedback && (
@@ -242,7 +229,6 @@ export default function SessionScreen() {
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, justifyContent: 'center', gap: spacing(6) },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -250,16 +236,9 @@ const styles = StyleSheet.create({
     paddingTop: spacing(2),
   },
   headerRight: { flexDirection: 'row', gap: spacing(3), alignItems: 'center' },
-  close: { fontSize: 24, color: colors.ink, padding: spacing(1) },
   progress: { flexDirection: 'row', alignItems: 'center', gap: spacing(3), marginTop: spacing(4) },
   body: { gap: spacing(4), paddingVertical: spacing(4) },
-  prompt: {
-    fontFamily: fonts.rubik700,
-    fontSize: 24,
-    lineHeight: 31,
-    color: colors.ink,
-    marginTop: spacing(2),
-  },
+  prompt: { ...type.question, color: colors.ink, marginTop: spacing(2) },
   choices: { gap: spacing(3) },
   oups: { gap: spacing(3) },
   tipHeader: {
@@ -269,5 +248,5 @@ const styles = StyleSheet.create({
     marginBottom: spacing(2),
   },
   footer: { gap: spacing(2), paddingBottom: spacing(3) },
-  hint: { fontFamily: fonts.inter500, fontSize: 13, color: colors.inkMuted, textAlign: 'center' },
+  hint: { ...type.petit, color: colors.inkMuted, textAlign: 'center' },
 });

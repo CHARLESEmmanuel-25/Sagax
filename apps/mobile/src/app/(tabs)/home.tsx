@@ -1,18 +1,13 @@
 import { CATEGORIES } from '@sagax/shared';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { buildHome, type HomeView } from '../../modules/engagement/index.ts';
+import { CATEGORY_LABELS } from '../../modules/game/index.ts';
 import {
-  ActivityIndicator,
-  Alert,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { buildHome, type HomeView } from '../modules/engagement/index.ts';
-import { CATEGORY_LABELS } from '../modules/game/index.ts';
-import {
+  Avatar,
+  Loading,
+  Problem,
   Txt,
   Button,
   Card,
@@ -23,8 +18,8 @@ import {
   fonts,
   radius,
   spacing,
-} from '../modules/ui/index.ts';
-import { useServices } from '../services-context.tsx';
+} from '../../modules/ui/index.ts';
+import { useServices } from '../../services-context.tsx';
 
 /** Home (maquette « Accueil »): everything comes from the back, reloaded each time the screen shows. */
 export default function Home() {
@@ -49,26 +44,15 @@ export default function Home() {
   }, [api, tracer]);
   useFocusEffect(load);
 
-  if (failed) {
+  if (failed)
     return (
-      <Screen>
-        <View style={styles.center}>
-          <Txt v="titre">Oups, l’accueil n’a pas chargé.</Txt>
-          <Txt color="inkMuted">Sax a perdu le fil. On réessaie ?</Txt>
-          <Button onPress={load}>Réessayer</Button>
-        </View>
-      </Screen>
+      <Problem
+        title="Oups, l’accueil n’a pas chargé."
+        text="Sax a perdu le fil. On réessaie ?"
+        onPress={load}
+      />
     );
-  }
-  if (!home) {
-    return (
-      <Screen>
-        <View style={styles.center}>
-          <ActivityIndicator color={colors.bleu} />
-        </View>
-      </Screen>
-    );
-  }
+  if (!home) return <Loading />;
 
   const chooseTraining = () =>
     Alert.alert('Entraînement', 'Quelle catégorie veux-tu travailler ?', [
@@ -80,18 +64,19 @@ export default function Home() {
       { text: 'Annuler', style: 'cancel' as const },
     ]);
   const startFullTest = () =>
-    home.fullTest.available
-      ? router.push('/session/full_test')
-      : Alert.alert(
-          'Test complet',
-          'Ton test complet gratuit de la semaine est déjà passé. Reviens lundi !',
-        );
+    home.fullTest.available ? router.push('/session/full_test') : router.push('/paywall');
 
   return (
-    <Screen>
+    <Screen tab>
       <ScrollView contentContainerStyle={styles.body}>
         <View style={styles.row}>
-          <Txt v="display">Sagax</Txt>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Ouvrir mon profil"
+            onPress={() => router.navigate('/profile')}
+          >
+            <Avatar />
+          </Pressable>
           <View style={styles.chips}>
             <Chip tone="or">{`SÉRIE ${home.streak}`}</Chip>
             <Chip>{`NIV. ${home.level}`}</Chip>
@@ -174,7 +159,6 @@ function Tile({
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, justifyContent: 'center', gap: spacing(4) },
   body: { gap: spacing(5), paddingVertical: spacing(4) },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   chips: { flexDirection: 'row', gap: spacing(2) },

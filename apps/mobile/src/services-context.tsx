@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { createContext, useContext, type ReactNode } from 'react';
 import { createAppTracer } from './modules/tracer/index.ts';
@@ -9,6 +10,7 @@ const tracer = createAppTracer(__DEV__);
 export const services: Services = createServices(configFromEnv(), {
   tracer,
   secureStore: SecureStore,
+  settingsStore: AsyncStorage,
   timezone: () => Intl.DateTimeFormat().resolvedOptions().timeZone,
 });
 

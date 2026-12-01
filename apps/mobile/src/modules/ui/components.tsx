@@ -36,11 +36,20 @@ async function motionAllowed() {
 
 // ---------- Layout and text ----------
 
-export function Screen({ children, tint = 'fond' }: { children: ReactNode; tint?: ColorToken }) {
+export function Screen({
+  children,
+  tint = 'fond',
+  tab,
+}: {
+  children: ReactNode;
+  tint?: ColorToken;
+  /** Inside the tabs: the tab bar already keeps clear of the home indicator. */
+  tab?: boolean;
+}) {
   return (
     <SafeAreaView
       style={[styles.screen, { backgroundColor: colors[tint] }]}
-      edges={['top', 'bottom']}
+      edges={tab ? ['top'] : ['top', 'bottom']}
     >
       {children}
     </SafeAreaView>

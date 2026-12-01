@@ -1,8 +1,19 @@
 import type { TestType } from '@sagax/shared';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Txt, Button, Screen, colors, fonts, radius, spacing } from '../modules/ui/index.ts';
+import {
+  Button,
+  EXTRUDE,
+  Screen,
+  TopBar,
+  Txt,
+  colors,
+  radius,
+  sizes,
+  spacing,
+  type,
+} from '../modules/ui/index.ts';
 import { useServices } from '../services-context.tsx';
 
 const TEST_TYPES: { type: TestType; title: string; detail: string }[] = [
@@ -11,15 +22,16 @@ const TEST_TYPES: { type: TestType; title: string; detail: string }[] = [
   { type: 'none', title: 'Je m’entraîne sans test prévu', detail: 'Pour garder le niveau' },
 ];
 
+/** Bienvenue (no back), then Objectif (?step=goal, pushed: back arrow and iOS swipe). */
 export default function Onboarding() {
   const { api, tracer } = useServices();
-  const [step, setStep] = useState<'welcome' | 'type'>('welcome');
-  const [type, setType] = useState<TestType | null>(null);
+  const step = useLocalSearchParams<{ step?: string }>().step === 'goal' ? 'goal' : 'welcome';
+  const [testType, setTestType] = useState<TestType | null>(null);
 
   async function goToPlacement() {
-    if (type)
-      await api.setTestDate({ date: null, testType: type }).catch((e: unknown) => tracer.error(e));
-    router.replace('/session/placement');
+    if (testType)
+      await api.setTestDate({ date: null, testType }).catch((e: unknown) => tracer.error(e));
+    router.push('/session/placement');
   }
 
   if (step === 'welcome') {
@@ -36,7 +48,11 @@ export default function Onboarding() {
           </Txt>
         </View>
         <View style={styles.footer}>
-          <Button onPress={() => setStep('type')}>Commencer</Button>
+          <Button
+            onPress={() => router.push({ pathname: '/onboarding', params: { step: 'goal' } })}
+          >
+            Commencer
+          </Button>
           <Text style={styles.small}>
             Score d’entraînement indicatif : ce n’est pas un test de QI officiel.
           </Text>
@@ -47,6 +63,7 @@ export default function Onboarding() {
 
   return (
     <Screen>
+      <TopBar />
       <View style={styles.top}>
         <Txt v="data" color="inkMuted">
           1/3
@@ -56,9 +73,9 @@ export default function Onboarding() {
           <Pressable
             key={t.type}
             accessibilityRole="radio"
-            accessibilityState={{ selected: type === t.type }}
-            onPress={() => setType(t.type)}
-            style={[styles.option, type === t.type && styles.optionSelected]}
+            accessibilityState={{ selected: testType === t.type }}
+            onPress={() => setTestType(t.type)}
+            style={[styles.option, testType === t.type && styles.optionSelected]}
           >
             <Text style={styles.optionTitle}>{t.title}</Text>
             <Text style={styles.optionDetail}>{t.detail}</Text>
@@ -66,7 +83,7 @@ export default function Onboarding() {
         ))}
       </View>
       <View style={styles.footer}>
-        <Button onPress={goToPlacement} disabled={!type}>
+        <Button onPress={goToPlacement} disabled={!testType}>
           Continuer
         </Button>
       </View>
@@ -76,19 +93,19 @@ export default function Onboarding() {
 
 const styles = StyleSheet.create({
   welcome: { flex: 1, justifyContent: 'center', gap: spacing(4) },
-  top: { flex: 1, gap: spacing(3), paddingTop: spacing(6) },
+  top: { flex: 1, gap: spacing(3), paddingTop: spacing(4) },
   footer: { gap: spacing(3), paddingBottom: spacing(4) },
-  small: { fontFamily: fonts.inter500, fontSize: 12, color: colors.inkMuted, textAlign: 'center' },
+  small: { ...type.petit, color: colors.inkMuted, textAlign: 'center' },
   option: {
     backgroundColor: colors.surface,
     borderRadius: radius.sm,
-    borderWidth: 2,
-    borderBottomWidth: 4,
+    borderWidth: sizes.border,
+    borderBottomWidth: EXTRUDE,
     borderColor: colors.trait,
     padding: spacing(4),
-    gap: 2,
+    gap: spacing(0.5),
   },
   optionSelected: { borderColor: colors.bleu, backgroundColor: colors.bleuSoft },
-  optionTitle: { fontFamily: fonts.rubik700, fontSize: 17, color: colors.ink },
-  optionDetail: { fontFamily: fonts.inter500, fontSize: 14, color: colors.inkMuted },
+  optionTitle: { ...type.sousTitre, color: colors.ink },
+  optionDetail: { ...type.corps, color: colors.inkMuted },
 });

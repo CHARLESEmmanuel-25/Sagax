@@ -1,11 +1,15 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, spacing, useAppFonts } from '../modules/ui/index.ts';
+import { ActivityIndicator, AppState, StyleSheet, View } from 'react-native';
+import { Sax } from '../modules/mascot/index.ts';
+import { Loading, Problem, colors, spacing, useAppFonts } from '../modules/ui/index.ts';
 import { services, ServicesProvider } from '../services-context.tsx';
 
 type Status = 'starting' | 'ready' | 'failed';
+
+/** Screens played start to finish: no swipe back (the close cross asks first). */
+const NO_GESTURE = { gestureEnabled: false } as const;
 
 /** First launch: anonymous Supabase profile before any screen talks to the back. */
 export default function RootLayout() {
@@ -26,29 +30,47 @@ export default function RootLayout() {
     return () => sub.remove();
   }, [start]);
 
+  let content;
+  if (!fontsLoaded) {
+    // No text before the fonts are there: Sax alone.
+    content = (
+      <View style={styles.center}>
+        <Sax mood="thinking" size={120} />
+        <ActivityIndicator color={colors.bleu} />
+      </View>
+    );
+  } else if (status === 'failed') {
+    content = (
+      <Problem
+        title="Oups, pas de réseau."
+        text="Même les renards ont besoin de Wi-Fi."
+        onPress={start}
+      />
+    );
+  } else if (status === 'starting') {
+    content = <Loading text="Sax se réveille…" />;
+  } else {
+    content = (
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          gestureEnabled: true,
+          contentStyle: { backgroundColor: colors.fond },
+        }}
+      >
+        <Stack.Screen name="index" options={NO_GESTURE} />
+        <Stack.Screen name="(tabs)" options={NO_GESTURE} />
+        <Stack.Screen name="session/[mode]" options={NO_GESTURE} />
+        <Stack.Screen name="result" options={NO_GESTURE} />
+        <Stack.Screen name="paywall" options={{ presentation: 'modal' }} />
+      </Stack>
+    );
+  }
+
   return (
     <ServicesProvider>
       <StatusBar style="dark" />
-      {status === 'ready' && fontsLoaded ? (
-        <Stack screenOptions={{ headerShown: false }} />
-      ) : (
-        <View style={styles.center}>
-          {status !== 'failed' ? (
-            <>
-              <ActivityIndicator color={colors.bleu} />
-              <Text style={styles.text}>Sax se réveille…</Text>
-            </>
-          ) : (
-            <>
-              <Text style={styles.title}>Oups, pas de réseau.</Text>
-              <Text style={styles.text}>Même les renards ont besoin de Wi-Fi.</Text>
-              <Pressable style={styles.button} onPress={start} accessibilityRole="button">
-                <Text style={styles.buttonText}>Réessayer</Text>
-              </Pressable>
-            </>
-          )}
-        </View>
-      )}
+      {content}
     </ServicesProvider>
   );
 }
@@ -58,17 +80,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing(3),
+    gap: spacing(4),
     backgroundColor: colors.fond,
-    padding: spacing(6),
   },
-  title: { fontSize: 22, fontWeight: '800', color: colors.ink },
-  text: { fontSize: 16, color: colors.inkMuted, textAlign: 'center' },
-  button: {
-    backgroundColor: colors.bleu,
-    paddingVertical: spacing(3),
-    paddingHorizontal: spacing(8),
-    borderRadius: 14,
-  },
-  buttonText: { color: colors.surface, fontSize: 16, fontWeight: '700' },
 });

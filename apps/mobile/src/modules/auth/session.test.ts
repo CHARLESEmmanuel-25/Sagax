@@ -8,6 +8,9 @@ function fakeClient(existing: AuthSession | null = null) {
   let failNext = false;
   const client: AuthClient = {
     getSession: async () => session,
+    signOut: async () => {
+      session = null;
+    },
     signInAnonymously: async () => {
       signIns++;
       await Promise.resolve();
@@ -63,5 +66,17 @@ describe('auth: anonymous session at first launch', () => {
       expect.objectContaining({ kind: 'error', message: 'auth down' }),
     );
     expect(await auth.ready()).toMatchObject({ accessToken: 'jwt-2' });
+  });
+});
+
+describe('auth: reset the app (dev)', () => {
+  it('signs out, then ready() creates a new anonymous player', async () => {
+    const fake = fakeClient({ accessToken: 'old', userId: 'u0', isAnonymous: true });
+    const auth = createAuth(fake.client, createMemoryTracer().tracer);
+    expect((await auth.ready()).accessToken).toBe('old');
+    await auth.reset();
+    expect(await auth.getToken()).toBeNull();
+    expect((await auth.ready()).accessToken).toBe('jwt-1');
+    expect(fake.signIns()).toBe(1);
   });
 });

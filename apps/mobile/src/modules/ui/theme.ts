@@ -103,6 +103,28 @@ export const type = {
   chiffre: style(fonts.mono700, 64, 1, -0.03),
   data: style(fonts.mono700, 14, 1.3),
   legende: style(fonts.mono500, 13, 1.35),
+  /** Not a token: card and tile titles, between titre and label (mock-ups: 16 to 17 px). */
+  sousTitre: style(fonts.rubik700, 17, 1.25, -0.01),
+  /** Not a token: fine print (disclaimers, tab labels). */
+  petit: style(fonts.inter600, 12, 1.35),
 } as const satisfies Record<string, TextStyle>;
 
 export type TypeToken = keyof typeof type;
+
+/** Fixed sizes used by layouts (not tokens, but named once here instead of in screens). */
+export const sizes = {
+  /** Smallest touch target (Apple HIG). */
+  touch: 44,
+  /** Height of buttons and answers. */
+  control: 56,
+  icon: 24,
+  iconSmall: 16,
+  avatar: 40,
+  avatarLarge: 96,
+  /** Hairline under the tab bar and in lists. */
+  hairline: 1,
+  /** Border of cards and controls. */
+  border: 2,
+  /** Thin XP bar under the level chip. */
+  xpBar: 4,
+} as const;

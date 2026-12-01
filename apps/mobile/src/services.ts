@@ -8,6 +8,11 @@ import {
   type Auth,
   type KeyValueStore,
 } from './modules/auth/index.ts';
+import {
+  createSettings,
+  type SettingsService,
+  type SettingsStore,
+} from './modules/settings/index.ts';
 import type { Tracer } from './modules/tracer/index.ts';
 
 export type AppConfig = {
@@ -30,13 +35,20 @@ export type Services = {
   tracer: Tracer;
   auth: Auth;
   api: SagaxApi;
+  /** Music, sounds, vibrations, kept on the phone. */
+  settings: SettingsService;
   /** Supabase token refresh follows the app state (no-op in fake mode). */
   setForeground(active: boolean): void;
 };
 
 export function createServices(
   config: AppConfig,
-  deps: { tracer: Tracer; secureStore: KeyValueStore; timezone: () => string },
+  deps: {
+    tracer: Tracer;
+    secureStore: KeyValueStore;
+    settingsStore: SettingsStore;
+    timezone: () => string;
+  },
 ): Services {
   const { tracer } = deps;
   let authClient = createFakeAuthClient();
@@ -62,5 +74,6 @@ export function createServices(
     { mode: config.apiMode, url: config.apiUrl },
     { getToken: auth.getToken, timezone: deps.timezone, tracer },
   );
-  return { mode: kind, tracer, auth, api, setForeground };
+  const settings = createSettings(deps.settingsStore);
+  return { mode: kind, tracer, auth, api, settings, setForeground };
 }

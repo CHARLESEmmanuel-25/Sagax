@@ -14,12 +14,15 @@ export {
   type AnswerState,
 } from './components.tsx';
 export { useAppFonts } from './fonts.ts';
+export { Icon, type IconName } from './icons.tsx';
+export { Avatar, IconButton, Loading, Problem, TopBar, goBack, goHome } from './nav.tsx';
 export {
   EXTRUDE,
   colors,
   fonts,
   radius,
   shadows,
+  sizes,
   spacing,
   type,
   type ColorToken,

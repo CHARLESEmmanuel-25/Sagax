@@ -1,4 +1,4 @@
-import { Redirect, router } from 'expo-router';
+import { Redirect } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { buildResult, getFinished, type Mistake } from '../modules/game/index.ts';
@@ -11,8 +11,9 @@ import {
   Screen,
   SegmentBar,
   colors,
-  fonts,
+  goHome,
   spacing,
+  type,
 } from '../modules/ui/index.ts';
 import { useServices } from '../services-context.tsx';
 
@@ -98,10 +99,7 @@ export default function Result() {
         </ScrollView>
         <View style={styles.footer}>
           {view.invite ? <Button onPress={inviteSoon}>{view.invite}</Button> : null}
-          <Button
-            variant={view.invite ? 'secondary' : 'primary'}
-            onPress={() => router.replace('/home')}
-          >
+          <Button variant={view.invite ? 'secondary' : 'primary'} onPress={() => goHome()}>
             {view.invite ? 'Plus tard' : 'Continuer'}
           </Button>
         </View>
@@ -157,7 +155,7 @@ export default function Result() {
           </Button>
         </View>
         <View style={{ flex: 1 }}>
-          <Button onPress={() => router.replace('/home')}>Continuer</Button>
+          <Button onPress={() => goHome()}>Continuer</Button>
         </View>
       </View>
     </Screen>
@@ -179,6 +177,6 @@ const styles = StyleSheet.create({
     borderTopColor: colors.trait,
     paddingTop: spacing(3),
   },
-  yours: { fontFamily: fonts.inter600, fontSize: 15, color: colors.violet },
+  yours: { ...type.label, color: colors.violetDeep },
   footer: { gap: spacing(2), paddingBottom: spacing(3) },
 });

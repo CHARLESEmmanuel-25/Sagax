@@ -1,3 +1,4 @@
+import { Redirect } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Sax } from '../modules/mascot/index.ts';
@@ -13,6 +14,7 @@ import {
   Screen,
   SegmentBar,
   StairsHome,
+  TopBar,
   Txt,
   colors,
   radius,
@@ -21,7 +23,7 @@ import {
   type ColorToken,
 } from '../modules/ui/index.ts';
 
-/** Dev showcase of docs/design/charte (open /charte). Not linked from the app. */
+/** Dev showcase of docs/design/charte, opened from Réglages > Développeur (dev builds only). */
 export default function Charte() {
   const [picked, setPicked] = useState<number | null>(null);
   const state = (i: number): AnswerState =>
@@ -39,10 +41,11 @@ export default function Charte() {
     'inkMuted',
   ];
 
+  if (!__DEV__) return <Redirect href="/home" />;
   return (
     <Screen>
+      <TopBar title="Charte Sagax" />
       <ScrollView contentContainerStyle={styles.body}>
-        <Txt v="display">Charte Sagax</Txt>
         <View style={styles.wrap}>
           {swatches.map((c) => (
             <View key={c} style={styles.swatch}>
