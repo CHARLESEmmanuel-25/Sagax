@@ -1,10 +1,9 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { ApiError } from '../../modules/api/index.ts';
 import { rememberLevel } from '../../modules/engagement/index.ts';
 import { Sax } from '../../modules/mascot/index.ts';
-import { buildProgress, type ProgressScreen } from '../../modules/progress/index.ts';
+import { buildProgress, statsLocked, type ProgressScreen } from '../../modules/progress/index.ts';
 import {
   Blurred,
   Card,
@@ -35,12 +34,8 @@ export default function Progress() {
 
   const load = useCallback(() => {
     setFailed(false);
-    // Category stats are Premium: premium_required means « locked », not an error.
-    const stats = api
-      .getStats()
-      .catch((e: unknown) =>
-        e instanceof ApiError && e.code === 'premium_required' ? null : Promise.reject(e),
-      );
+    // Category stats need an account and Premium: refused means « locked », not an error.
+    const stats = api.getStats().catch((e: unknown) => (statsLocked(e) ? null : Promise.reject(e)));
     Promise.all([api.getEngagement(), api.getReadiness(), stats]).then(
       ([e, r, s]) => {
         rememberLevel(e.level.level);

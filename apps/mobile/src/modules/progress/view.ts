@@ -1,5 +1,10 @@
 import type { CategoryStatsView, EngagementView, Readiness } from '@sagax/shared';
+import { ApiError } from '../api/index.ts';
 import { CATEGORY_LABELS } from '../game/index.ts';
+
+/** Category stats are for registered Premium players: refused = locked card, not an error. */
+export const statsLocked = (err: unknown) =>
+  err instanceof ApiError && (err.code === 'account_required' || err.code === 'premium_required');
 
 export type ProgressScreen = {
   level: number;

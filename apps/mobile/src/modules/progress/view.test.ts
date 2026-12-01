@@ -1,6 +1,7 @@
 import type { CategoryStatsView, EngagementView, Readiness } from '@sagax/shared';
 import { describe, expect, it } from 'vitest';
-import { buildProgress } from './view.ts';
+import { ApiError } from '../api/index.ts';
+import { buildProgress, statsLocked } from './view.ts';
 
 const engagement = {
   xp: 640,
@@ -64,5 +65,16 @@ describe('buildProgress (maquette 14)', () => {
       { label: 'Calcul & numérique', rate: 48 },
       { label: 'Raisonnement verbal', rate: null },
     ]);
+  });
+});
+
+describe('statsLocked: category stats need an account and Premium', () => {
+  it('anonymous (account_required) or free (premium_required) → locked card, not an error', () => {
+    expect(statsLocked(new ApiError(401, 'account_required', ''))).toBe(true);
+    expect(statsLocked(new ApiError(403, 'premium_required', ''))).toBe(true);
+  });
+  it('anything else is a real error', () => {
+    expect(statsLocked(new ApiError(0, 'network', ''))).toBe(false);
+    expect(statsLocked(new Error('boom'))).toBe(false);
   });
 });
