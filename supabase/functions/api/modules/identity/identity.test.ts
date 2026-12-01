@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createEventBus, type AppEvent } from '../../core/events.ts';
-import { AppError } from '../../core/errors.ts';
+import { CodedError } from '../../core/errors.ts';
 import { createMemoryTracer } from '../tracer/index.ts';
 import { createFakeAuth, createMemoryProfiles } from './testing.ts';
 import { deleteAccount, ensureProfile, syncLinkedAccount } from './service.ts';
@@ -77,7 +77,9 @@ describe('syncLinkedAccount', () => {
   it('refuses a user that is still anonymous', async () => {
     const { ctx, auth } = setup();
     const anon = auth.addUser({ id: 'u1', isAnonymous: true, providers: [] });
-    await expect(syncLinkedAccount(ctx, anon)).rejects.toMatchObject({ code: 'conflict' });
+    await expect(syncLinkedAccount(ctx, anon)).rejects.toMatchObject({
+      code: 'back.identity.not_linked',
+    });
   });
 
   it('is idempotent: a second sync neither re-publishes nor changes linkedAt', async () => {
@@ -117,6 +119,6 @@ describe('deleteAccount', () => {
   });
 });
 
-it('AppError is used for conflicts', () => {
-  expect(new AppError('conflict', 'x').code).toBe('conflict');
+it('CodedError carries a catalog code', () => {
+  expect(new CodedError('back.identity.not_linked', 'x').code).toBe('back.identity.not_linked');
 });

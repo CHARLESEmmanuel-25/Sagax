@@ -3,6 +3,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { rememberLevel } from '../../modules/engagement/index.ts';
+import { errors } from '../../modules/errors/index.ts';
 import { Sax } from '../../modules/mascot/index.ts';
 import {
   Avatar,
@@ -27,7 +28,7 @@ const inviteSoon = () =>
 
 /** Profile: who I am, how far I got. The back has no first name yet: « Joueur ». */
 export default function Profile() {
-  const { api, auth, tracer } = useServices();
+  const { api, auth } = useServices();
   const [me, setMe] = useState<{ engagement: EngagementView; anonymous: boolean } | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -39,11 +40,11 @@ export default function Profile() {
         setMe({ engagement, anonymous: session.isAnonymous });
       },
       (err: unknown) => {
-        tracer.error(err, { screen: 'profile' });
+        errors.capture(err, { screen: 'profile' });
         setFailed(true);
       },
     );
-  }, [api, auth, tracer]);
+  }, [api, auth]);
   useFocusEffect(load);
 
   if (failed)

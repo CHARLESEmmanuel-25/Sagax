@@ -47,23 +47,48 @@ describe('api calls are traced', () => {
     expect(JSON.stringify(records)).not.toMatch(/session-123|question-456|secret-jwt/);
   });
 
-  it('a 4xx is an info log, a 5xx or no network is an error', async () => {
-    const refused = setup(403, { error: { code: 'account_required', message: 'x' } });
-    await refused.api.getEngagement().catch(() => undefined);
-    expect(refused.records).toContainEqual(
-      expect.objectContaining({
-        kind: 'log',
-        level: 'info',
-        message: 'api refused',
-        attrs: { status: 403, code: 'account_required' },
-      }),
-    );
-    expect(refused.records.some((r) => r.kind === 'error')).toBe(false);
+  it('every failure goes to onFailure (the error funnel) with its route and request id', async () => {
+    const failures: { code: string; requestId: string | null; route: string }[] = [];
+    const { tracer } = createMemoryTracer();
+    const api = createHttpApi({
+      baseUrl: 'https://x/functions/v1',
+      getToken: async () => 'jwt',
+      timezone: () => 'UTC',
+      tracer,
+      onFailure: (e, route) => failures.push({ code: e.code, requestId: e.requestId, route }),
+      fetch: async () => {
+        throw new TypeError('offline');
+      },
+    });
+    await api.getEngagement().catch(() => 'expected in this test');
+    expect(failures).toEqual([
+      {
+        code: 'front.api.network',
+        requestId: expect.stringMatching(/^[\w-]+$/),
+        route: 'GET /me/engagement',
+      },
+    ]);
+  });
 
-    const down = setup(0);
-    await down.api.getEngagement().catch(() => undefined);
-    expect(down.records).toContainEqual(
-      expect.objectContaining({ kind: 'error', errorName: 'ApiError' }),
-    );
+  it('reporting a client error never goes back through onFailure (no loop)', async () => {
+    let failures = 0;
+    const api = createHttpApi({
+      baseUrl: 'https://x/functions/v1',
+      getToken: async () => 'jwt',
+      timezone: () => 'UTC',
+      onFailure: () => failures++,
+      fetch: async () => new Response('{}', { status: 500 }),
+    });
+    await api
+      .reportClientError({
+        source: 'front',
+        module: 'app',
+        code: 'front.app.unhandled',
+        message: 'x',
+        requestId: null,
+        appVersion: '1',
+      })
+      .catch(() => 'expected in this test');
+    expect(failures).toBe(0);
   });
 });

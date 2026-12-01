@@ -14,6 +14,7 @@ import {
   type SettingsService,
   type SettingsStore,
 } from './modules/settings/index.ts';
+import { errors } from './modules/errors/index.ts';
 import type { Tracer } from './modules/tracer/index.ts';
 
 export type AppConfig = {
@@ -77,8 +78,19 @@ export function createServices(
   const auth = createAuth(authClient, tracer);
   const { kind, api } = selectApi(
     { mode: config.apiMode, url: config.apiUrl },
-    { getToken: auth.getToken, timezone: deps.timezone, tracer },
+    {
+      getToken: auth.getToken,
+      timezone: deps.timezone,
+      tracer,
+      // Every failed call goes to the error funnel, with its request id.
+      onFailure: (err) => errors.capture(err),
+    },
   );
+  // Reports reach the back once a player exists; until then they wait in the funnel.
+  errors.connect(async (e) => {
+    if (!(await auth.getToken())) throw new Error('No player yet');
+    await api.reportClientError(e);
+  });
   const settings = createSettings(deps.settingsStore);
   const tasks = createDailyTasks(deps.settingsStore, deps.today);
   return { mode: kind, tracer, auth, api, settings, tasks, setForeground };

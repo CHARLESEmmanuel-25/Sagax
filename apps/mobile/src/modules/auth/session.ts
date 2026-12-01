@@ -1,4 +1,5 @@
 import type { Tracer } from '../tracer/index.ts';
+import { errors } from '../errors/index.ts';
 
 export type AuthSession = { accessToken: string; userId: string; isAnonymous: boolean };
 
@@ -38,7 +39,7 @@ export function createAuth(client: AuthClient, tracer: Tracer): Auth {
       // Concurrent callers share one sign-in; a failure lets the next call retry.
       pending ??= start().catch((err: unknown) => {
         pending = null;
-        tracer.error(err, { step: 'auth.ready' });
+        errors.capture(err, { code: 'front.auth.sign_in_failed' });
         throw err;
       });
       return pending;

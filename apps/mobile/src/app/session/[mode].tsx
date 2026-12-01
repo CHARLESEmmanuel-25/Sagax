@@ -5,6 +5,7 @@ import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError } from '../../modules/api/index.ts';
 import { knownLevel } from '../../modules/engagement/index.ts';
+import { errors } from '../../modules/errors/index.ts';
 import { answerEvent, feedback as fx } from '../../modules/feedback/index.ts';
 import { sax, type Said } from '../../modules/mascot/index.ts';
 import {
@@ -53,7 +54,7 @@ export default function SessionScreen() {
   const params = useLocalSearchParams<{ mode: string; category?: string }>();
   const mode = (MODES.includes(params.mode as Mode) ? params.mode : 'daily') as Mode;
   const rules = modeRules(mode);
-  const { api, auth, tracer } = useServices();
+  const { api, auth } = useServices();
 
   const [run, setRun] = useState<Run | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
@@ -80,14 +81,14 @@ export default function SessionScreen() {
       },
       (e: unknown) =>
         setProblem(
-          e instanceof ApiError && e.code === 'quota_exceeded'
+          e instanceof ApiError && e.code === 'back.entitlements.quota_exceeded'
             ? 'Ton test complet gratuit de la semaine est déjà passé. Reviens lundi !'
             : 'Oups, la séance n’a pas pu démarrer.',
         ),
     );
     auth.ready().then(
       (s) => setIsAnonymous(s.isAnonymous),
-      () => undefined,
+      (e: unknown) => errors.capture(e, { code: 'front.auth.sign_in_failed', screen: 'session' }),
     );
   }, [api, auth, mode, params.category]);
 
@@ -100,12 +101,12 @@ export default function SessionScreen() {
         setFinished(done, summary);
         router.replace('/result');
       } catch (e) {
-        tracer.error(e, { step: 'completeSession' });
+        errors.capture(e, { screen: 'session' });
         completing.current = false;
         setProblem('Oups, ton résultat n’a pas pu être envoyé.');
       }
     },
-    [api, tracer],
+    [api],
   );
 
   // Chrono (sprint 60 s, full test 15 min), from the first question; time up → finish with what was answered.
@@ -153,7 +154,7 @@ export default function SessionScreen() {
     else if (!isAnonymous && answered.last) {
       api.readExplanation(answered.sessionId, answered.last.questionId).then(
         (r) => setTipXp(r.awarded),
-        () => undefined,
+        (e: unknown) => errors.capture(e, { screen: 'session' }),
       );
     }
   }

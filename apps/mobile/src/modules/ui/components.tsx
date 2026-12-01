@@ -18,6 +18,7 @@ import Svg, { Path } from 'react-native-svg';
 import { Sax } from '../mascot/index.ts';
 import MedalEarned from './assets/medaille-obtenue.svg';
 import { feedback } from '../feedback/index.ts';
+import { errors } from '../errors/index.ts';
 import { Icon } from './icons.tsx';
 import MedalLocked from './assets/medaille-verrouillee.svg';
 import {
@@ -34,7 +35,11 @@ import {
 
 /** One animation per action, under 300 ms, cut when "Reduce motion" is on. */
 async function motionAllowed() {
-  return !(await AccessibilityInfo.isReduceMotionEnabled().catch(() => false));
+  const reduced = await AccessibilityInfo.isReduceMotionEnabled().catch((e: unknown) => {
+    errors.capture(e);
+    return false;
+  });
+  return !reduced;
 }
 
 // ---------- Layout and text ----------

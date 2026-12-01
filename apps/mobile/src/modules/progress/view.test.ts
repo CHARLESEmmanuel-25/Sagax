@@ -70,11 +70,11 @@ describe('buildProgress (maquette 14)', () => {
 
 describe('statsLocked: category stats need an account and Premium', () => {
   it('anonymous (account_required) or free (premium_required) → locked card, not an error', () => {
-    expect(statsLocked(new ApiError(401, 'account_required', ''))).toBe(true);
-    expect(statsLocked(new ApiError(403, 'premium_required', ''))).toBe(true);
+    expect(statsLocked(new ApiError(403, 'back.identity.account_required', ''))).toBe(true);
+    expect(statsLocked(new ApiError(403, 'back.entitlements.premium_required', ''))).toBe(true);
   });
   it('anything else is a real error', () => {
-    expect(statsLocked(new ApiError(0, 'network', ''))).toBe(false);
+    expect(statsLocked(new ApiError(0, 'front.api.network', ''))).toBe(false);
     expect(statsLocked(new Error('boom'))).toBe(false);
   });
 });

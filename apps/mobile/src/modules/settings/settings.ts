@@ -1,4 +1,5 @@
 // Player settings kept on the phone (AsyncStorage in the app, a memory store in tests).
+import { errors } from '../errors/index.ts';
 
 export type Settings = { music: boolean; sounds: boolean; haptics: boolean };
 
@@ -13,14 +14,18 @@ const KEY = 'sagax.settings';
 
 export function createSettings(store: SettingsStore) {
   async function load(): Promise<Settings> {
-    const raw = await store.getItem(KEY).catch(() => null);
+    const raw = await store.getItem(KEY).catch((e: unknown) => {
+      errors.capture(e, { code: 'front.storage.read_failed' });
+      return null;
+    });
     if (!raw) return { ...DEFAULT_SETTINGS };
     try {
       const saved = JSON.parse(raw) as Partial<Settings>;
       const pick = (k: keyof Settings) =>
         typeof saved[k] === 'boolean' ? saved[k] : DEFAULT_SETTINGS[k];
       return { music: pick('music'), sounds: pick('sounds'), haptics: pick('haptics') };
-    } catch {
+    } catch (e) {
+      errors.capture(e, { code: 'front.storage.read_failed' });
       return { ...DEFAULT_SETTINGS };
     }
   }

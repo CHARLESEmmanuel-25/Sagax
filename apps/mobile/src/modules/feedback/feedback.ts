@@ -2,6 +2,7 @@
 // and the iPhone silent switch (sounds stay quiet; vibrations follow iOS settings).
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
+import { errors } from '../errors/index.ts';
 import { fadeSteps } from './fade.ts';
 import {
   planFor,
@@ -25,8 +26,8 @@ let music: AudioPlayer | null = null;
 let fadeTimer: ReturnType<typeof setInterval> | null = null;
 
 // Respect the silent switch, and never stop the player's own music app.
-void setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers' }).catch(
-  () => undefined,
+setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers' }).catch(
+  (e: unknown) => errors.capture(e, { code: 'front.feedback.sound_failed' }),
 );
 
 function vibrate(h: Haptic) {
@@ -36,7 +37,7 @@ function vibrate(h: Haptic) {
     await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     if (h === 'successStrong') await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
   };
-  run().catch(() => undefined);
+  run().catch((e: unknown) => errors.capture(e, { code: 'front.feedback.haptic_failed' }));
 }
 
 function sound(name: SoundName, volume: number) {
@@ -48,8 +49,9 @@ function sound(name: SoundName, volume: number) {
     }
     p.volume = volume;
     void p.seekTo(0).then(() => p.play());
-  } catch {
-    // A sound that fails to play must never break the game.
+  } catch (e) {
+    // A sound that fails to play must never break the game: reported, not thrown.
+    errors.capture(e, { code: 'front.feedback.sound_failed' });
   }
 }
 
@@ -80,8 +82,9 @@ function startMusic() {
       music.play();
     }
     fadeMusic(MUSIC_VOLUME);
-  } catch {
-    // No music is fine.
+  } catch (e) {
+    // No music is fine: reported, not thrown.
+    errors.capture(e, { code: 'front.feedback.sound_failed' });
   }
 }
 

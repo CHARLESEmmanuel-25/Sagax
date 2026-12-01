@@ -4,7 +4,9 @@ import { CATEGORY_LABELS } from '../game/index.ts';
 
 /** Category stats are for registered Premium players: refused = locked card, not an error. */
 export const statsLocked = (err: unknown) =>
-  err instanceof ApiError && (err.code === 'account_required' || err.code === 'premium_required');
+  err instanceof ApiError &&
+  (err.code === 'back.identity.account_required' ||
+    err.code === 'back.entitlements.premium_required');
 
 export type ProgressScreen = {
   level: number;

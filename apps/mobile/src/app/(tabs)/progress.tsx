@@ -2,6 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { rememberLevel } from '../../modules/engagement/index.ts';
+import { errors } from '../../modules/errors/index.ts';
 import { Sax } from '../../modules/mascot/index.ts';
 import { buildProgress, statsLocked, type ProgressScreen } from '../../modules/progress/index.ts';
 import {
@@ -28,7 +29,7 @@ const LOCKED_ROWS = [
 
 /** Progression (maquette 14-progression): readiness, categories (Premium), numbers, medals. */
 export default function Progress() {
-  const { api, tracer } = useServices();
+  const { api } = useServices();
   const [view, setView] = useState<ProgressScreen | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -42,11 +43,11 @@ export default function Progress() {
         setView(buildProgress(e, r, s));
       },
       (err: unknown) => {
-        tracer.error(err, { screen: 'progress' });
+        errors.capture(err, { screen: 'progress' });
         setFailed(true);
       },
     );
-  }, [api, tracer]);
+  }, [api]);
   useFocusEffect(load);
 
   if (failed)

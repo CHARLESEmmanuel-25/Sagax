@@ -2,7 +2,7 @@ import type { Context, Handler } from 'hono';
 import type { ExplanationReadResponse, SessionReward, SessionSummary } from '@sagax/shared';
 import { CATEGORIES } from '@sagax/shared';
 import { z } from 'zod';
-import { AppError } from '../../core/errors.ts';
+import { CodedError } from '../../core/errors.ts';
 import { parseBody, type AppEnv } from '../../core/http.ts';
 import type { Rng } from '../questions/index.ts';
 import { completeSession, getFocus, readExplanation, startSession } from './service.ts';
@@ -72,14 +72,18 @@ export function createGameHttp(deps: GameDeps) {
       body.timezone ?? 'Europe/Paris',
     );
     const reward = await deps.getReward(userId, sessionId);
-    if (!reward) throw new AppError('invalid_config', 'No reward computed for this session');
+    if (!reward)
+      throw new CodedError('back.game.reward_missing', 'No reward computed for this session');
     return c.json<SessionSummary>({ ...result, reward });
   };
 
   const explanationRead: Handler<AppEnv> = async (c) => {
     const user = c.get('user');
     if (user.isAnonymous)
-      throw new AppError('account_required', 'Create an account to read explanations');
+      throw new CodedError(
+        'back.identity.account_required',
+        'Create an account to read explanations',
+      );
     const { awarded } = await readExplanation(
       ctx(c),
       user.id,

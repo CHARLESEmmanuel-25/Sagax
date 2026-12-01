@@ -115,11 +115,14 @@ export function Problem({
   text,
   action = 'Réessayer',
   onPress,
+  secondary,
 }: {
   title: string;
   text?: string;
   action?: string;
   onPress: () => void;
+  /** A second way out, e.g. back to the home screen. */
+  secondary?: { label: string; onPress: () => void };
 }) {
   return (
     <Screen>
@@ -137,6 +140,11 @@ export function Problem({
           <Button block onPress={onPress}>
             {action}
           </Button>
+          {secondary && (
+            <Button block variant="secondary" onPress={secondary.onPress}>
+              {secondary.label}
+            </Button>
+          )}
         </View>
       </View>
     </Screen>
@@ -163,5 +171,5 @@ const styles = StyleSheet.create({
     borderBottomWidth: EXTRUDE,
   },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing(4) },
-  action: { alignSelf: 'stretch', marginTop: spacing(2) },
+  action: { alignSelf: 'stretch', marginTop: spacing(2), gap: spacing(3) },
 });

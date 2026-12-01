@@ -9,6 +9,7 @@ import {
   type Task,
 } from '../../modules/engagement/index.ts';
 import { useAmbientMusic } from '../../modules/feedback/index.ts';
+import { errors } from '../../modules/errors/index.ts';
 import { CATEGORY_LABELS } from '../../modules/game/index.ts';
 import { Sax, homeSituation, sax, type Said } from '../../modules/mascot/index.ts';
 import {
@@ -35,7 +36,7 @@ type Loaded = { home: HomeView; done: Task[]; said: Said | null };
 
 /** Home (maquette 08-accueil): everything comes from the back, reloaded each time the screen shows. */
 export default function Home() {
-  const { api, tasks, tracer } = useServices();
+  const { api, tasks } = useServices();
   const [data, setData] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
   useAmbientMusic();
@@ -59,11 +60,11 @@ export default function Home() {
         });
       },
       (err: unknown) => {
-        tracer.error(err, { screen: 'home' });
+        errors.capture(err, { screen: 'home' });
         setFailed(true);
       },
     );
-  }, [api, tasks, tracer]);
+  }, [api, tasks]);
   useFocusEffect(load);
 
   if (failed)

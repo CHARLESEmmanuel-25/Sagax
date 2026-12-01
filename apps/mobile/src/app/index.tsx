@@ -1,12 +1,13 @@
 import { Redirect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { entryRoute } from '../modules/onboarding/index.ts';
+import { errors } from '../modules/errors/index.ts';
 import { Loading, Problem } from '../modules/ui/index.ts';
 import { useServices } from '../services-context.tsx';
 
 /** New player → Bienvenue; returning player → home; back down → Sax « oups » and Réessayer. */
 export default function Entry() {
-  const { api, tracer } = useServices();
+  const { api } = useServices();
   const [target, setTarget] = useState<ReturnType<typeof entryRoute> | null>(null);
 
   const load = useCallback(() => {
@@ -14,11 +15,11 @@ export default function Entry() {
     api.getEngagement().then(
       (engagement) => setTarget(entryRoute({ ok: true, engagement })),
       (err: unknown) => {
-        tracer.error(err, { screen: 'entry' });
+        errors.capture(err, { screen: 'entry' });
         setTarget(entryRoute({ ok: false }));
       },
     );
-  }, [api, tracer]);
+  }, [api]);
   useEffect(load, [load]);
 
   if (target === 'error')

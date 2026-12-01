@@ -1,4 +1,5 @@
 import type {
+  AppError,
   CategoryStatsView,
   CompleteSessionRequest,
   CreateSessionRequest,
@@ -33,4 +34,6 @@ export interface SagaxApi {
     request: Omit<CompleteSessionRequest, 'timezone'>,
   ): Promise<SessionSummary>;
   readExplanation(sessionId: string, questionId: string): Promise<ExplanationReadResponse>;
+  /** A front error for the back's logs (errors module only; never goes through onFailure). */
+  reportClientError(e: AppError): Promise<void>;
 }

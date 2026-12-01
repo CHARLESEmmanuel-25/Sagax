@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from './config.ts';
-import { AppError } from './errors.ts';
+import { CodedError } from './errors.ts';
 
 const base: Record<string, string> = {
   SUPABASE_URL: 'http://localhost:54321',
@@ -25,7 +25,7 @@ describe('config', () => {
   });
 
   it('rejects an unknown LOG_LEVEL', () => {
-    expect(() => loadConfig(env({ LOG_LEVEL: 'loud' }))).toThrow(AppError);
+    expect(() => loadConfig(env({ LOG_LEVEL: 'loud' }))).toThrow(CodedError);
   });
 
   it('requires the Supabase settings', () => {

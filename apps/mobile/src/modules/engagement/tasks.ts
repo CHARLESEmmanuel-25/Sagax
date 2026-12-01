@@ -2,6 +2,7 @@
 // The back does not say which modes were played today, so the phone remembers it.
 import type { Mode } from '@sagax/shared';
 import type { SettingsStore } from '../settings/index.ts';
+import { errors } from '../errors/index.ts';
 
 export type Task = Exclude<Mode, 'placement'>;
 const TASKS: readonly Mode[] = ['daily', 'sprint', 'full_test', 'training'];
@@ -16,7 +17,8 @@ export function createDailyTasks(store: SettingsStore, today: () => string) {
         done: Task[];
       } | null;
       return saved?.day === today() ? saved.done : [];
-    } catch {
+    } catch (e) {
+      errors.capture(e, { code: 'front.storage.read_failed' });
       return [];
     }
   }

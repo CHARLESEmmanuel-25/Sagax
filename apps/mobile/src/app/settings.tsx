@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { feedback } from '../modules/feedback/index.ts';
+import { errors } from '../modules/errors/index.ts';
 import { DEFAULT_SETTINGS, type Settings } from '../modules/settings/index.ts';
 import { Button, Card, Screen, TopBar, Txt, colors, sizes, spacing } from '../modules/ui/index.ts';
 import { useServices } from '../services-context.tsx';
@@ -14,7 +15,7 @@ const ROWS: { key: keyof Settings; title: string; detail: string }[] = [
 
 /** Settings, saved on the phone. Dev section (charter, reset) only in development builds. */
 export default function SettingsScreen() {
-  const { auth, settings, tasks, tracer } = useServices();
+  const { auth, settings, tasks } = useServices();
   const [values, setValues] = useState<Settings>(DEFAULT_SETTINGS);
 
   useEffect(() => {
@@ -28,7 +29,7 @@ export default function SettingsScreen() {
         setValues(saved);
         feedback.configure(saved);
       },
-      (e: unknown) => tracer.error(e),
+      (e: unknown) => errors.capture(e, { code: 'front.storage.write_failed', screen: 'settings' }),
     );
   }
 
@@ -51,7 +52,7 @@ export default function SettingsScreen() {
               if (router.canDismiss()) router.dismissAll();
               router.replace('/');
             } catch (e) {
-              tracer.error(e, { step: 'reset' });
+              errors.capture(e, { code: 'front.auth.reset_failed', screen: 'settings' });
               Alert.alert('Oups', 'La réinitialisation a échoué. Vérifie ta connexion.');
             }
           },

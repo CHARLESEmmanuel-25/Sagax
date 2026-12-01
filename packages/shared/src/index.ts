@@ -202,3 +202,100 @@ export function answerXp(
   }
   return xp;
 }
+
+// --- Errors (one format for the front and the back) ---
+
+/**
+ * Every error code, by source and module. A code is `source.module.name`, never free text.
+ * Back codes carry their HTTP status; front codes are only reported.
+ */
+export const ERROR_CATALOG = {
+  back: {
+    core: {
+      invalid_input: 400,
+      route_not_found: 404,
+      rate_limited: 429,
+      invalid_config: 500,
+      internal: 500,
+    },
+    identity: { unauthorized: 401, account_required: 403, not_linked: 409 },
+    game: {
+      category_required: 400,
+      unknown_question: 400,
+      session_not_found: 404,
+      question_not_found: 404,
+      session_completed: 409,
+      reward_missing: 500,
+    },
+    progress: { test_date_past: 400 },
+    entitlements: {
+      invalid_event: 400,
+      webhook_unauthorized: 401,
+      premium_required: 403,
+      quota_exceeded: 403,
+    },
+  },
+  front: {
+    /** A call to the back failed: network down, an error answer, or an unreadable answer. */
+    api: { network: 0, http_error: 0, bad_response: 0 },
+    /** Crashes: a screen failed to render, a thrown error or a rejected promise nobody caught. */
+    app: { render: 0, unhandled: 0, unhandled_rejection: 0, caught: 0 },
+    auth: { sign_in_failed: 0, reset_failed: 0 },
+    storage: { read_failed: 0, write_failed: 0 },
+    feedback: { sound_failed: 0, haptic_failed: 0 },
+  },
+} as const;
+
+type Catalog = typeof ERROR_CATALOG;
+export type ErrorSource = keyof Catalog;
+type CodesOf<S extends ErrorSource> = {
+  [M in keyof Catalog[S]]: `${S}.${M & string}.${keyof Catalog[S][M] & string}`;
+}[keyof Catalog[S]];
+export type BackErrorCode = CodesOf<'back'>;
+export type FrontErrorCode = CodesOf<'front'>;
+export type ErrorCode = BackErrorCode | FrontErrorCode;
+
+/** The one error format, logged by the back for its own errors and for the front's. */
+export type AppError = {
+  source: ErrorSource;
+  module: string;
+  code: ErrorCode;
+  /** Short and safe: no personal data, no player answer. */
+  message: string;
+  /** The API call this error comes from (same id in the back logs), null otherwise. */
+  requestId: string | null;
+  /** Back: the route pattern (never the raw URL). */
+  route?: string;
+  /** Front: the screen. */
+  screen?: string;
+  /** For a front API failure: the code the back answered with. */
+  cause?: BackErrorCode;
+  appVersion: string;
+  /** Development builds only. */
+  stack?: string;
+};
+
+/** What the back answers on any error. Never a stack nor a technical detail. */
+export type ErrorResponse = { code: BackErrorCode; message: string; requestId: string };
+
+export const errorCode = (source: string, module: string, name: string) =>
+  `${source}.${module}.${name}`;
+
+export function parseErrorCode(code: string) {
+  const [source = '', module = '', name = ''] = code.split('.');
+  return { source, module, name };
+}
+
+export function isErrorCode(code: string): code is ErrorCode {
+  const { source, module, name } = parseErrorCode(code);
+  const modules = (ERROR_CATALOG as Record<string, Record<string, Record<string, number>>>)[source];
+  return !!modules && Object.hasOwn(modules, module) && Object.hasOwn(modules[module] ?? {}, name);
+}
+
+/** HTTP status of a back code (500 for anything else). */
+export function statusOf(code: string): number {
+  const { source, module, name } = parseErrorCode(code);
+  if (source !== 'back') return 500;
+  const names = (ERROR_CATALOG.back as Record<string, Record<string, number>>)[module];
+  return names?.[name] ?? 500;
+}

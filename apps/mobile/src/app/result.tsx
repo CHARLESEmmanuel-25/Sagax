@@ -2,6 +2,7 @@ import { Redirect } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { rememberLevel } from '../modules/engagement/index.ts';
+import { errors } from '../modules/errors/index.ts';
 import { feedback as fx, useAmbientMusic } from '../modules/feedback/index.ts';
 import { Sax, endSituation, sax, type Mood, type Said } from '../modules/mascot/index.ts';
 import { buildResult, getFinished, type Mistake, type Run } from '../modules/game/index.ts';
@@ -34,7 +35,7 @@ const inviteSoon = () =>
   );
 
 export default function Result() {
-  const { auth, tasks, tracer } = useServices();
+  const { auth, tasks } = useServices();
   const finished = getFinished();
   const [isAnonymous, setIsAnonymous] = useState(true);
   const [showCorrection, setShowCorrection] = useState(false);
@@ -54,8 +55,13 @@ export default function Result() {
   useEffect(() => rememberLevel(level), [level]);
   const mode = finished?.summary.mode;
   useEffect(() => {
-    if (mode) tasks.markDone(mode).catch((e: unknown) => tracer.error(e));
-  }, [mode, tasks, tracer]);
+    if (mode)
+      tasks
+        .markDone(mode)
+        .catch((e: unknown) =>
+          errors.capture(e, { code: 'front.storage.write_failed', screen: 'result' }),
+        );
+  }, [mode, tasks]);
 
   // The reward, in order: the score counts up with a rising tick, victory sound; then the XP
   // fills the level bar and Sax jumps; a new level or medal brings a jingle and a rain of cubes.
@@ -86,7 +92,7 @@ export default function Result() {
   useEffect(() => {
     auth.ready().then(
       (s) => setIsAnonymous(s.isAnonymous),
-      () => undefined,
+      (e: unknown) => errors.capture(e, { code: 'front.auth.sign_in_failed', screen: 'result' }),
     );
   }, [auth]);
   const view = useMemo(

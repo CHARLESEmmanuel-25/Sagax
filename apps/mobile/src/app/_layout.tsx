@@ -1,7 +1,8 @@
-import { Stack } from 'expo-router';
+import { Stack, router, usePathname, type ErrorBoundaryProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, StyleSheet, View } from 'react-native';
+import { errors } from '../modules/errors/index.ts';
 import { feedback } from '../modules/feedback/index.ts';
 import { Sax } from '../modules/mascot/index.ts';
 import { Loading, Problem, colors, spacing, useAppFonts } from '../modules/ui/index.ts';
@@ -11,6 +12,31 @@ type Status = 'starting' | 'ready' | 'failed';
 
 /** Screens played start to finish: no swipe back (the close cross asks first). */
 const NO_GESTURE = { gestureEnabled: false } as const;
+
+/** A screen crashed while rendering: captured once, Sax « oups », two ways out. */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  const screen = usePathname();
+  const done = useRef(false);
+  useEffect(() => {
+    if (done.current) return;
+    done.current = true;
+    errors.capture(error, { code: 'front.app.render', screen });
+  }, [error, screen]);
+  return (
+    <Problem
+      title="Oups, Sax s’est pris les pattes dans le tapis."
+      text="Ce n’est pas toi, c’est l’app. On réessaie ?"
+      onPress={() => void retry()}
+      secondary={{
+        label: 'Retour à l’accueil',
+        onPress: () => {
+          router.replace('/home');
+          void retry();
+        },
+      }}
+    />
+  );
+}
 
 /** First launch: anonymous Supabase profile before any screen talks to the back. */
 export default function RootLayout() {
@@ -27,7 +53,11 @@ export default function RootLayout() {
 
   useEffect(() => {
     // Réglages (music, sounds, vibrations) drive the feedback from the first screen.
-    services.settings.load().then(feedback.configure, () => undefined);
+    services.settings
+      .load()
+      .then(feedback.configure, (e: unknown) =>
+        errors.capture(e, { code: 'front.storage.read_failed' }),
+      );
     start();
     const sub = AppState.addEventListener('change', (s) => services.setForeground(s === 'active'));
     return () => sub.remove();

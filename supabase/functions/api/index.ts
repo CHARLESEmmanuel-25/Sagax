@@ -2,7 +2,9 @@ import { Hono } from 'hono';
 import { createClient } from '@supabase/supabase-js';
 import type { HealthResponse } from '@sagax/shared';
 import { loadConfig, type Config } from './core/config.ts';
-import { handleError, handleNotFound, requestBus, type AppEnv } from './core/http.ts';
+import { createClientErrors } from './core/client-errors.ts';
+import { CodedError } from './core/errors.ts';
+import { createErrorHandler, requestBus, type AppEnv } from './core/http.ts';
 import {
   createEngagement,
   createSupabaseEngagementStore,
@@ -40,6 +42,10 @@ type Deps = IdentityDeps & {
   progressStore: ProgressStore;
   revenueCatWebhookAuth?: string;
   rng?: Rng;
+  /** Shown in every AppError (APP_VERSION). */
+  appVersion?: string;
+  /** Client error reports allowed per player per minute. */
+  clientErrorLimit?: number;
 };
 
 export function createApp(deps: Deps) {
@@ -61,11 +67,20 @@ export function createApp(deps: Deps) {
     ...(deps.rng ? { rng: deps.rng } : {}),
   });
 
+  const clientErrors = createClientErrors(
+    deps.clientErrorLimit ? { limit: deps.clientErrorLimit } : {},
+  );
+  // One funnel for every error; stacks in the logs only in development (LOG_LEVEL=debug).
+  const onError = createErrorHandler({
+    appVersion: deps.appVersion ?? 'dev',
+    withStack: deps.logLevel === 'debug',
+  });
+
   const app = new Hono<AppEnv>().basePath('/api');
   app.use(tracerMiddleware({ adapter: deps.adapter, minLevel: deps.logLevel }));
   app.use(requestBus([engagement.subscribe, progress.subscribe]));
-  app.onError(handleError);
-  app.notFound(handleNotFound);
+  app.onError(onError);
+  app.notFound((c) => onError(new CodedError('back.core.route_not_found', 'Route not found'), c));
 
   app.get('/health', (c) => c.json<HealthResponse>({ status: 'ok' }));
   app.post('/webhooks/revenuecat', entitlements.revenueCatWebhook);
@@ -81,6 +96,8 @@ export function createApp(deps: Deps) {
   app.get('/me/progress', identity.requireUser, progress.view);
   app.get('/me/stats', identity.requireUser, progress.stats);
   app.get('/me/plan', identity.requireUser, progress.plan);
+
+  app.post('/client-errors', identity.requireUser, clientErrors.report);
 
   app.post('/sessions', identity.requireUser, game.start);
   app.post('/sessions/:id/complete', identity.requireUser, game.complete);
@@ -107,6 +124,7 @@ if (typeof Deno !== 'undefined') {
       engagementStore: createSupabaseEngagementStore(supabase),
       entitlementsStore: createSupabaseEntitlementsStore(supabase),
       progressStore: createSupabaseProgressStore(supabase),
+      ...(config.appVersion ? { appVersion: config.appVersion } : {}),
       ...(config.revenueCatWebhookAuth
         ? { revenueCatWebhookAuth: config.revenueCatWebhookAuth }
         : {}),

@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Sax } from '../modules/mascot/index.ts';
+import { errors } from '../modules/errors/index.ts';
 import {
   Button,
   Chip,
@@ -42,13 +43,15 @@ function WelcomeStairs() {
 
 /** Bienvenue (no back), then Objectif (?step=goal, pushed: back arrow and iOS swipe). */
 export default function Onboarding() {
-  const { api, tracer } = useServices();
+  const { api } = useServices();
   const step = useLocalSearchParams<{ step?: string }>().step === 'goal' ? 'goal' : 'welcome';
   const [testType, setTestType] = useState<TestType | null>(null);
 
   async function goToPlacement() {
     if (testType)
-      await api.setTestDate({ date: null, testType }).catch((e: unknown) => tracer.error(e));
+      await api
+        .setTestDate({ date: null, testType })
+        .catch((e: unknown) => errors.capture(e, { screen: 'onboarding' }));
     router.push('/session/placement');
   }
 

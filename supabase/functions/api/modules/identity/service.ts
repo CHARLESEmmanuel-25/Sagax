@@ -1,5 +1,5 @@
 import type { Profile } from '@sagax/shared';
-import { AppError } from '../../core/errors.ts';
+import { CodedError } from '../../core/errors.ts';
 import type { AuthUser, IdentityContext } from './types.ts';
 
 /** First launch: the app signed in anonymously; we keep a profile for that user. */
@@ -22,7 +22,8 @@ export async function ensureProfile(ctx: IdentityContext, user: AuthUser): Promi
  * Linking keeps the same user id, so every module's data stays attached: nothing to migrate.
  */
 export async function syncLinkedAccount(ctx: IdentityContext, user: AuthUser): Promise<Profile> {
-  if (user.isAnonymous) throw new AppError('conflict', 'Account is not linked yet');
+  if (user.isAnonymous)
+    throw new CodedError('back.identity.not_linked', 'Account is not linked yet');
   const profile = await ensureProfile(ctx, { ...user, isAnonymous: true, providers: [] });
   if (!profile.isAnonymous && sameProviders(profile.providers, user.providers)) return profile;
 
