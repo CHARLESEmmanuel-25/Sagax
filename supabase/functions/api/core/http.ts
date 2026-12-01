@@ -1,9 +1,9 @@
-import type { ErrorHandler, MiddlewareHandler, NotFoundHandler } from 'hono';
+import type { ErrorHandler, MiddlewareHandler } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { AuthUser } from '../modules/identity/index.ts';
 import type { Tracer, TracerEnv } from '../modules/tracer/index.ts';
 import { createEventBus, type EventBus } from './events.ts';
-import { AppError, toErrorResponse } from './errors.ts';
+import { CodedError, toAppError, toErrorResponse } from './errors.ts';
 
 /** `user` is set by identity's requireUser on protected routes only. */
 export type AppEnv = { Variables: TracerEnv['Variables'] & { bus: EventBus; user: AuthUser } };
@@ -27,17 +27,24 @@ export async function parseBody<T>(
 ): Promise<T> {
   const body = await request.json().catch(() => undefined);
   const parsed = schema.safeParse(body);
-  if (!parsed.success) throw new AppError('invalid_input', 'Invalid request body');
+  if (!parsed.success) throw new CodedError('back.core.invalid_input', 'Invalid request body');
   return parsed.data;
 }
 
-export const handleError: ErrorHandler<AppEnv> = (err, c) => {
-  const { status, body } = toErrorResponse(err);
-  // 5xx = our bug → error. 4xx = an expected refusal (auth, quota, validation) → info.
-  if (status >= 500) c.get('tracer').error(err, { route: c.req.routePath });
-  else c.get('tracer').log('info', 'request refused', { status, code: body.error.code });
-  return c.json(body, status as ContentfulStatusCode);
-};
-
-export const handleNotFound: NotFoundHandler<AppEnv> = (c) =>
-  handleError(new AppError('not_found', 'Route not found'), c);
+/**
+ * The back's one error funnel (app.onError): every error, expected or not, becomes an AppError
+ * logged with source back, and the front gets { code, message, requestId } with the right status.
+ * 5xx = our bug → error. 4xx = an expected refusal (anonymous, quota, validation) → info.
+ */
+export function createErrorHandler(options: {
+  appVersion: string;
+  withStack: boolean;
+}): ErrorHandler<AppEnv> {
+  return (err, c) => {
+    const requestId = c.get('requestId');
+    const { status, body } = toErrorResponse(err, requestId);
+    const appError = toAppError(err, { ...options, requestId, route: c.req.routePath });
+    c.get('tracer').report(appError, status >= 500 ? 'error' : 'info');
+    return c.json(body, status as ContentfulStatusCode);
+  };
+}

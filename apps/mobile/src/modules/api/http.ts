@@ -12,6 +12,8 @@ export type HttpApiOptions = {
   fetch?: typeof fetch;
   /** Each call gets an x-request-id and a span named after its route pattern. */
   tracer?: Tracer;
+  /** Every failed call goes to the error funnel (errors.capture), with its route pattern. */
+  onFailure?: (err: ApiError, route: string) => void;
 };
 
 export function createHttpApi(options: HttpApiOptions): SagaxApi {
@@ -34,12 +36,12 @@ export function createHttpApi(options: HttpApiOptions): SagaxApi {
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
     } catch {
-      throw new ApiError(0, 'network', 'Network unavailable');
+      throw new ApiError(0, 'front.api.network', 'Network unavailable', requestId);
     }
     const result = { status: response.status, data: undefined as T };
     if (response.status === 204) return result;
     const data: unknown = await response.json().catch(() => null);
-    if (!response.ok) throw toApiError(response.status, data);
+    if (!response.ok) throw toApiError(response.status, data, requestId);
     return { ...result, data: data as T };
   }
 
@@ -47,22 +49,21 @@ export function createHttpApi(options: HttpApiOptions): SagaxApi {
   async function call<T>(method: string, route: string, path: string, body?: unknown): Promise<T> {
     const requestId = newRequestId();
     const tracer = options.tracer?.child(requestId);
-    if (!tracer) return (await send<T>(method, path, body, requestId)).data;
-
     const attrs: Record<string, unknown> = {};
+    const run = async () => {
+      const result = await send<T>(method, path, body, requestId);
+      attrs.status = result.status;
+      return result.data;
+    };
     try {
-      return await tracer.span(`api ${method} ${route}`, attrs, async () => {
-        const result = await send<T>(method, path, body, requestId);
-        attrs.status = result.status;
-        return result.data;
-      });
+      return await (tracer ? tracer.span(`api ${method} ${route}`, attrs, run) : run());
     } catch (err) {
-      if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
-        tracer.log('info', 'api refused', { status: err.status, code: err.code });
-      } else {
-        tracer.error(err, { route: `${method} ${route}` });
-      }
-      throw err;
+      const apiError =
+        err instanceof ApiError
+          ? err
+          : new ApiError(0, 'front.api.bad_response', 'Unreadable answer', requestId);
+      options.onFailure?.(apiError, `${method} ${route}`);
+      throw apiError;
     }
   }
 
@@ -77,10 +78,15 @@ export function createHttpApi(options: HttpApiOptions): SagaxApi {
     getEntitlements: () => call('GET', '/me/entitlements', `/me/entitlements${tz()}`),
     getReadiness: () => call('GET', '/me/readiness', `/me/readiness${tz()}`),
     getFocus: () => call('GET', '/me/focus', '/me/focus'),
+    getStats: () => call('GET', '/me/stats', `/me/stats${tz()}`),
     setTestDate: (r) => call('PUT', '/me/test-date', '/me/test-date', { ...r, ...zone() }),
     startSession: (r) => call('POST', '/sessions', '/sessions', { ...r, ...zone() }),
     completeSession: (id, r) =>
       call('POST', '/sessions/:id/complete', `/sessions/${p(id)}/complete`, { ...r, ...zone() }),
+    // Straight to the back, outside the funnel (a failing report must not report itself).
+    reportClientError: async (e) => {
+      await send('POST', '/client-errors', e, e.requestId ?? newRequestId());
+    },
     readExplanation: (sessionId, questionId) =>
       call(
         'POST',

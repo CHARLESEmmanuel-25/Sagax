@@ -3,7 +3,7 @@ import type { AnswerInput, Question } from '@sagax/shared';
 import { createEventBus, type AppEvent } from '../../core/events.ts';
 import { seededRng } from '../questions/index.ts';
 import { createMemoryTracer } from '../tracer/index.ts';
-import { AppError } from '../../core/errors.ts';
+import { CodedError } from '../../core/errors.ts';
 import { completeSession, getFocus, readExplanation, startSession } from './service.ts';
 import { createMemoryGameStore } from './testing.ts';
 import type { GameContext } from './types.ts';
@@ -108,11 +108,11 @@ describe('completeSession', () => {
     const { sessionId, questions } = await startSession(ctx, 'u1', 'daily');
     const answers = [answer(questions[0]!, true)];
     await expect(completeSession(ctx, 'u2', sessionId, answers, 'UTC')).rejects.toMatchObject({
-      code: 'not_found',
+      code: 'back.game.session_not_found',
     });
     await completeSession(ctx, 'u1', sessionId, answers, 'UTC');
     await expect(completeSession(ctx, 'u1', sessionId, answers, 'UTC')).rejects.toMatchObject({
-      code: 'conflict',
+      code: 'back.game.session_completed',
     });
   });
 
@@ -121,9 +121,9 @@ describe('completeSession', () => {
     const a = answer(questions[0]!, true);
     await expect(
       completeSession(ctx, 'u1', sessionId, [{ ...a, questionId: 'nope' }], 'UTC'),
-    ).rejects.toMatchObject({ code: 'invalid_input' });
+    ).rejects.toMatchObject({ code: 'back.game.unknown_question' });
     await expect(completeSession(ctx, 'u1', sessionId, [a, a], 'UTC')).rejects.toMatchObject({
-      code: 'invalid_input',
+      code: 'back.game.unknown_question',
     });
   });
 });
@@ -144,7 +144,7 @@ describe('modes added in step 6', () => {
 
   it('training needs a category', async () => {
     await expect(startSession(ctx, 'u1', 'training')).rejects.toMatchObject({
-      code: 'invalid_input',
+      code: 'back.game.category_required',
     });
     const s = await startSession(ctx, 'u1', 'training', { category: 'verbal' });
     expect(s.questions.every((q) => q.category === 'verbal')).toBe(true);
@@ -159,10 +159,10 @@ describe('modes added in step 6', () => {
     await expect(
       startSession(ctx, 'u1', 'full_test', {
         consumeFullTest: async () => {
-          throw new AppError('quota_exceeded', 'No full test left this week');
+          throw new CodedError('back.entitlements.quota_exceeded', 'No full test left this week');
         },
       }),
-    ).rejects.toMatchObject({ code: 'quota_exceeded' });
+    ).rejects.toMatchObject({ code: 'back.entitlements.quota_exceeded' });
   });
 });
 
@@ -191,10 +191,10 @@ describe('readExplanation (F14)', () => {
   it('404 for an unknown question or session', async () => {
     const { sessionId } = await startSession(ctx, 'u1', 'daily');
     await expect(readExplanation(ctx, 'u1', sessionId, 'nope')).rejects.toMatchObject({
-      code: 'not_found',
+      code: 'back.game.question_not_found',
     });
     await expect(readExplanation(ctx, 'u2', sessionId, 'nope')).rejects.toMatchObject({
-      code: 'not_found',
+      code: 'back.game.session_not_found',
     });
   });
 });

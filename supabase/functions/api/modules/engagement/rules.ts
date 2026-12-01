@@ -1,6 +1,6 @@
 // Engagement rules: pure functions only (no I/O, no clock).
 import type { Category, Difficulty, Medal, MedalId, Mode, SessionReward } from '@sagax/shared';
-import { CATEGORIES } from '@sagax/shared';
+import { CATEGORIES, answerXp } from '@sagax/shared';
 import { addDays, daysBetween, isoWeek } from '../../core/dates.ts';
 
 export type EngagementState = {
@@ -52,25 +52,8 @@ export type SessionInput = {
 export const DAILY_GOAL = 20;
 export const CURIOSITY_XP = 2;
 const BONUS = { perfect: 50, record: 30, dailyGoal: 50 } as const;
-const FAST_MS = 8_000;
-
-const multiplier = (inARow: number) => (inARow >= 10 ? 3 : inARow >= 5 ? 2 : inARow >= 3 ? 1.5 : 1);
-
-/** 10 × difficulty, +5 under 8 s, × combo multiplier (reset by a mistake). */
-export function answerXp(answers: Omit<AnsweredQuestion, 'category'>[]): number {
-  let inARow = 0;
-  let xp = 0;
-  for (const a of answers) {
-    if (!a.correct) {
-      inARow = 0;
-      continue;
-    }
-    inARow++;
-    const base = 10 * a.difficulty + (a.timeMs < FAST_MS ? 5 : 0);
-    xp += Math.round(base * multiplier(inARow));
-  }
-  return xp;
-}
+/** Shared with the app, which shows the XP live during a session. */
+export { answerXp } from '@sagax/shared';
 
 const LEVEL_TITLES = [
   'Débutant',

@@ -3,6 +3,7 @@ export { getFinished, setFinished } from './current.ts';
 export { buildResult, CATEGORY_LABELS, type Mistake, type ResultView } from './result.ts';
 export {
   answer,
+  answerFacts,
   comboLabel,
   currentQuestion,
   explanationAccess,
@@ -11,8 +12,10 @@ export {
   isCorrect,
   modeRules,
   next,
+  sessionXp,
   startRun,
   toCompleteRequest,
+  withFinalSuccess,
   type Feedback,
   type ModeRules,
   type Run,

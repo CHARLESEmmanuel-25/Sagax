@@ -29,6 +29,10 @@ export function createSupabaseAuth(url: string, publishableKey: string, storage:
       if (error || !data.session) throw error ?? new Error('No session after anonymous sign-in');
       return toSession(data.session);
     },
+    async signOut() {
+      const { error } = await supabase.auth.signOut({ scope: 'local' });
+      if (error) throw error;
+    },
   };
   return {
     client,

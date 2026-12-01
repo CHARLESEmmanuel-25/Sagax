@@ -1,10 +1,16 @@
 import type { Category, Mode } from '@sagax/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError } from '../../modules/api/index.ts';
+import { knownLevel } from '../../modules/engagement/index.ts';
+import { errors } from '../../modules/errors/index.ts';
+import { answerEvent, feedback as fx } from '../../modules/feedback/index.ts';
+import { sax, type Said } from '../../modules/mascot/index.ts';
 import {
   answer,
+  answerFacts,
   CATEGORY_LABELS,
   comboLabel,
   currentQuestion,
@@ -13,22 +19,30 @@ import {
   INVITE,
   modeRules,
   next,
+  sessionXp,
   setFinished,
   startRun,
   toCompleteRequest,
+  withFinalSuccess,
   type Run,
 } from '../../modules/game/index.ts';
 import {
-  Blurred,
-  Txt,
-  Button,
-  Card,
-  Chip,
   Answer,
+  Blurred,
+  Button,
+  Chip,
+  IconButton,
+  Loading,
+  OopsPanel,
+  Problem,
+  QuestionCard,
+  SaxBubble,
   Screen,
   SegmentBar,
-  colors,
-  fonts,
+  Shake,
+  Txt,
+  XpFloat,
+  goBack,
   spacing,
   type AnswerState,
 } from '../../modules/ui/index.ts';
@@ -40,7 +54,7 @@ export default function SessionScreen() {
   const params = useLocalSearchParams<{ mode: string; category?: string }>();
   const mode = (MODES.includes(params.mode as Mode) ? params.mode : 'daily') as Mode;
   const rules = modeRules(mode);
-  const { api, auth, tracer } = useServices();
+  const { api, auth } = useServices();
 
   const [run, setRun] = useState<Run | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
@@ -48,6 +62,13 @@ export default function SessionScreen() {
   const [secondsLeft, setSecondsLeft] = useState<number | null>(rules.timeLimitS);
   const [problem, setProblem] = useState<string | null>(null);
   const [tipXp, setTipXp] = useState(false);
+  const [float, setFloat] = useState({ id: 0, xp: 0 });
+  const [shake, setShake] = useState(0);
+  const [said, setSaid] = useState<Said | null>(() =>
+    mode === 'full_test' ? sax.say('beforeFullTest', {}, { fullTest: true }) : null,
+  );
+  const level = mode === 'placement' ? 1 : knownLevel();
+  const insets = useSafeAreaInsets();
   const shownAt = useRef(Date.now());
   const completing = useRef(false);
 
@@ -60,14 +81,14 @@ export default function SessionScreen() {
       },
       (e: unknown) =>
         setProblem(
-          e instanceof ApiError && e.code === 'quota_exceeded'
+          e instanceof ApiError && e.code === 'back.entitlements.quota_exceeded'
             ? 'Ton test complet gratuit de la semaine est déjà passé. Reviens lundi !'
             : 'Oups, la séance n’a pas pu démarrer.',
         ),
     );
     auth.ready().then(
       (s) => setIsAnonymous(s.isAnonymous),
-      () => undefined,
+      (e: unknown) => errors.capture(e, { code: 'front.auth.sign_in_failed', screen: 'session' }),
     );
   }, [api, auth, mode, params.category]);
 
@@ -80,12 +101,12 @@ export default function SessionScreen() {
         setFinished(done, summary);
         router.replace('/result');
       } catch (e) {
-        tracer.error(e, { step: 'completeSession' });
+        errors.capture(e, { screen: 'session' });
         completing.current = false;
         setProblem('Oups, ton résultat n’a pas pu être envoyé.');
       }
     },
-    [api, tracer],
+    [api],
   );
 
   // Chrono (sprint 60 s, full test 15 min), from the first question; time up → finish with what was answered.
@@ -104,9 +125,11 @@ export default function SessionScreen() {
 
   const advance = useCallback(
     (r: Run) => {
-      const after = next(r);
+      // Every session ends on a success: a missed last question brings an easier one.
+      const after = next(withFinalSuccess(r));
       setSelected(null);
       setTipXp(false);
+      setSaid(null);
       shownAt.current = Date.now();
       if (after.finished) void complete(after);
       else setRun(after);
@@ -119,35 +142,32 @@ export default function SessionScreen() {
     const answered = answer(run, selected, Date.now() - shownAt.current);
     if (!rules.feedback) return advance(answered);
     setRun(answered);
-    if (answered.last?.correct || !rules.oupsPanel) setTimeout(() => advance(answered), 700);
+    const facts = answerFacts(answered, isAnonymous);
+    setSaid(facts && sax.react(facts));
+    if (facts) fx.play(answerEvent(facts), { combo: answered.combo });
+    const gained = sessionXp(answered) - sessionXp(run);
+    if (gained > 0) setFloat({ id: Date.now(), xp: gained });
+    if (!answered.last?.correct) setShake((n) => n + 1);
+    // Long enough to read Sax, except in the 60 s sprint.
+    const pause = mode === 'sprint' ? 700 : 1400;
+    if (answered.last?.correct || !rules.oupsPanel) setTimeout(() => advance(answered), pause);
     else if (!isAnonymous && answered.last) {
       api.readExplanation(answered.sessionId, answered.last.questionId).then(
         (r) => setTipXp(r.awarded),
-        () => undefined,
+        (e: unknown) => errors.capture(e, { screen: 'session' }),
       );
     }
   }
 
-  if (problem) {
-    return (
-      <Screen>
-        <View style={styles.center}>
-          <Txt v="titre">{problem}</Txt>
-          <Button onPress={() => router.replace('/home')}>Retour à l’accueil</Button>
-        </View>
-      </Screen>
-    );
-  }
+  if (problem) return <Problem title={problem} action="Retour" onPress={goBack} />;
   const question = run ? currentQuestion(run) : undefined;
-  if (!run || !question) {
-    return (
-      <Screen>
-        <View style={styles.center}>
-          <ActivityIndicator color={colors.bleu} />
-        </View>
-      </Screen>
-    );
-  }
+  if (!run || !question) return <Loading />;
+
+  const quit = () =>
+    Alert.alert('Quitter la séance ?', 'Tu vas perdre ta série en cours.', [
+      { text: 'Rester', style: 'cancel' },
+      { text: 'Quitter', style: 'destructive', onPress: goBack },
+    ]);
 
   const feedback = run.last;
   const state = (i: number): AnswerState => {
@@ -163,111 +183,116 @@ export default function SessionScreen() {
       ? null
       : `${String(Math.floor(secondsLeft / 60)).padStart(2, '0')}:${String(secondsLeft % 60).padStart(2, '0')}`;
 
+  const xp = sessionXp(run);
+
   return (
-    <Screen tint={showOups ? 'violetSoft' : 'fond'}>
+    <Screen ownBottom>
       <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Quitter la séance"
-          onPress={() => router.replace('/home')}
-        >
-          <Text style={styles.close}>✕</Text>
-        </Pressable>
+        <IconButton icon="close" label="Quitter la séance" onPress={quit} />
         <View style={styles.headerRight}>
-          {clock && <Txt v="data">{clock}</Txt>}
+          {clock && <Chip tone="outline">{clock}</Chip>}
           {rules.feedback && (
-            <Chip tone={run.combo >= 3 ? 'or' : 'neutral'}>{comboLabel(run.combo)}</Chip>
+            <Chip tone={run.combo >= 3 ? 'or' : 'neutral'} icon="flame">
+              {comboLabel(run.combo)}
+            </Chip>
+          )}
+          {rules.feedback && (
+            <View>
+              <Chip>{`${xp} XP`}</Chip>
+              <XpFloat id={float.id} xp={float.xp} />
+            </View>
           )}
         </View>
       </View>
       <View style={styles.progress}>
-        <View style={{ flex: 1 }}>
-          <SegmentBar total={run.questions.length} value={run.index + (feedback ? 1 : 0)} />
+        <View style={styles.grow}>
+          <SegmentBar
+            total={run.questions.length}
+            value={run.index + (feedback ? 1 : 0)}
+            hideValue
+          />
         </View>
-        <Txt v="legende">{`Q ${String(run.index + 1).padStart(2, '0')}/${run.questions.length}`}</Txt>
+        <Txt v="data">{`Q ${String(run.index + 1).padStart(2, '0')}/${run.questions.length}`}</Txt>
       </View>
 
-      <ScrollView contentContainerStyle={styles.body}>
-        <Card>
-          <Txt v="data" color="bleuText">
-            {CATEGORY_LABELS[question.category]}
-          </Txt>
-          <Text style={styles.prompt}>{question.prompt}</Text>
-        </Card>
-        <View style={styles.choices}>
+      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        <Shake trigger={shake}>
+          <QuestionCard
+            category={CATEGORY_LABELS[question.category]}
+            difficulty={question.difficulty}
+          >
+            {question.prompt}
+          </QuestionCard>
+        </Shake>
+        <View style={[styles.choices, showOups && styles.grid]}>
           {question.choices.map((c, i) => (
-            <Answer
-              key={i}
-              index={(i + 1) as 1 | 2 | 3 | 4}
-              state={state(i)}
-              disabled={!!feedback}
-              onPress={() => setSelected(i)}
-            >
-              {c}
-            </Answer>
+            <View key={i} style={showOups ? styles.half : undefined}>
+              <Answer
+                index={(i + 1) as 1 | 2 | 3 | 4}
+                state={state(i)}
+                disabled={!!feedback}
+                onPress={() => setSelected(i)}
+              >
+                {c}
+              </Answer>
+            </View>
           ))}
         </View>
-
-        {showOups && (
-          <View style={styles.oups}>
-            <Txt v="titre">Oups ! Même les renards se trompent.</Txt>
-            <Card>
-              <View style={styles.tipHeader}>
-                <Txt v="data" color="violet">
-                  L’astuce
-                </Txt>
-                {tipXp && <Chip tone="or">+2 XP CURIOSITÉ</Chip>}
-              </View>
-              {access.visible ? <Txt>{question.explanation}</Txt> : <Blurred />}
-              {!access.visible && (
-                <Txt color="inkMuted">{`${INVITE} : crée ton compte pour lire les astuces.`}</Txt>
-              )}
-            </Card>
-          </View>
-        )}
       </ScrollView>
 
-      <View style={styles.footer}>
-        {showOups ? (
-          <Button onPress={() => advance(run)}>Compris, on continue</Button>
-        ) : !feedback ? (
-          <Button onPress={validate} disabled={selected === null}>
-            {mode === 'full_test' ? 'Suivante' : 'Valider'}
-          </Button>
-        ) : null}
-        {rules.hint && <Text style={styles.hint}>{rules.hint}</Text>}
-      </View>
+      {showOups ? (
+        <OopsPanel
+          level={level}
+          title={said?.text ?? 'Pas encore !'}
+          answer={question.choices[question.answerIndex] ?? ''}
+          explanation={access.visible ? question.explanation : null}
+          xp={tipXp ? CURIOSITY_XP : null}
+          onContinue={() => advance(run)}
+          bottomInset={insets.bottom}
+        >
+          <Blurred />
+          <Txt color="inkMuted">{`${INVITE} : crée ton compte pour lire les astuces.`}</Txt>
+        </OopsPanel>
+      ) : (
+        <View style={[styles.footer, { paddingBottom: spacing(3) + insets.bottom }]}>
+          <SaxBubble mood={said?.mood ?? 'thinking'} level={level} size={56} text={said?.text} />
+          {!feedback && (
+            <Button onPress={validate} disabled={selected === null}>
+              {mode === 'full_test' ? 'Suivante' : 'Valider'}
+            </Button>
+          )}
+          {rules.hint && (
+            <Txt v="legende" color="inkMuted">
+              {rules.hint}
+            </Txt>
+          )}
+        </View>
+      )}
     </Screen>
   );
 }
 
+/** Curiosity XP for reading the tip after a mistake (the back's rule). */
+const CURIOSITY_XP = 2;
+
 const styles = StyleSheet.create({
-  center: { flex: 1, justifyContent: 'center', gap: spacing(6) },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingTop: spacing(2),
   },
-  headerRight: { flexDirection: 'row', gap: spacing(3), alignItems: 'center' },
-  close: { fontSize: 24, color: colors.ink, padding: spacing(1) },
-  progress: { flexDirection: 'row', alignItems: 'center', gap: spacing(3), marginTop: spacing(4) },
-  body: { gap: spacing(4), paddingVertical: spacing(4) },
-  prompt: {
-    fontFamily: fonts.rubik700,
-    fontSize: 24,
-    lineHeight: 31,
-    color: colors.ink,
-    marginTop: spacing(2),
-  },
-  choices: { gap: spacing(3) },
-  oups: { gap: spacing(3) },
-  tipHeader: {
+  headerRight: { flexDirection: 'row', gap: spacing(2), alignItems: 'center' },
+  progress: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: spacing(2),
+    gap: spacing(2.5),
+    marginTop: spacing(3),
   },
-  footer: { gap: spacing(2), paddingBottom: spacing(3) },
-  hint: { fontFamily: fonts.inter500, fontSize: 13, color: colors.inkMuted, textAlign: 'center' },
+  body: { gap: spacing(4), paddingVertical: spacing(4) },
+  choices: { gap: spacing(3) },
+  grid: { flexDirection: 'row', flexWrap: 'wrap' },
+  half: { width: '48%' },
+  grow: { flex: 1 },
+  footer: { gap: spacing(3) },
 });

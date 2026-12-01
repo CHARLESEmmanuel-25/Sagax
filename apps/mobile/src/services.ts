@@ -8,6 +8,13 @@ import {
   type Auth,
   type KeyValueStore,
 } from './modules/auth/index.ts';
+import { createDailyTasks, type DailyTasks } from './modules/engagement/index.ts';
+import {
+  createSettings,
+  type SettingsService,
+  type SettingsStore,
+} from './modules/settings/index.ts';
+import { errors } from './modules/errors/index.ts';
 import type { Tracer } from './modules/tracer/index.ts';
 
 export type AppConfig = {
@@ -30,13 +37,24 @@ export type Services = {
   tracer: Tracer;
   auth: Auth;
   api: SagaxApi;
+  /** Music, sounds, vibrations, kept on the phone. */
+  settings: SettingsService;
+  /** Home tasks ticked once played today (kept on the phone). */
+  tasks: DailyTasks;
   /** Supabase token refresh follows the app state (no-op in fake mode). */
   setForeground(active: boolean): void;
 };
 
 export function createServices(
   config: AppConfig,
-  deps: { tracer: Tracer; secureStore: KeyValueStore; timezone: () => string },
+  deps: {
+    tracer: Tracer;
+    secureStore: KeyValueStore;
+    settingsStore: SettingsStore;
+    timezone: () => string;
+    /** Local day, YYYY-MM-DD. */
+    today: () => string;
+  },
 ): Services {
   const { tracer } = deps;
   let authClient = createFakeAuthClient();
@@ -60,7 +78,20 @@ export function createServices(
   const auth = createAuth(authClient, tracer);
   const { kind, api } = selectApi(
     { mode: config.apiMode, url: config.apiUrl },
-    { getToken: auth.getToken, timezone: deps.timezone, tracer },
+    {
+      getToken: auth.getToken,
+      timezone: deps.timezone,
+      tracer,
+      // Every failed call goes to the error funnel, with its request id.
+      onFailure: (err) => errors.capture(err),
+    },
   );
-  return { mode: kind, tracer, auth, api, setForeground };
+  // Reports reach the back once a player exists; until then they wait in the funnel.
+  errors.connect(async (e) => {
+    if (!(await auth.getToken())) throw new Error('No player yet');
+    await api.reportClientError(e);
+  });
+  const settings = createSettings(deps.settingsStore);
+  const tasks = createDailyTasks(deps.settingsStore, deps.today);
+  return { mode: kind, tracer, auth, api, settings, tasks, setForeground };
 }

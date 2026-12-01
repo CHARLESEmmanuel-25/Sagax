@@ -7,7 +7,7 @@ import type {
   TestType,
 } from '@sagax/shared';
 import { addDays, daysBetween, localDay } from '../../core/dates.ts';
-import { AppError } from '../../core/errors.ts';
+import { CodedError } from '../../core/errors.ts';
 import type { Subscriber } from '../../core/http.ts';
 import {
   addSession,
@@ -36,12 +36,15 @@ export function createProgress(deps: ProgressDeps) {
 
   const requireAccount = (viewer: Viewer) => {
     if (viewer.isAnonymous)
-      throw new AppError('account_required', 'Create an account to see your progress');
+      throw new CodedError(
+        'back.identity.account_required',
+        'Create an account to see your progress',
+      );
   };
   const requirePremium = async (viewer: Viewer) => {
     requireAccount(viewer);
     if (!(await deps.isPremium(viewer.id)))
-      throw new AppError('premium_required', 'Premium feature');
+      throw new CodedError('back.entitlements.premium_required', 'Premium feature');
   };
 
   const subscribe: Subscriber = (bus) => {
@@ -61,7 +64,7 @@ export function createProgress(deps: ProgressDeps) {
     type?: TestType,
   ) {
     if (date !== null && daysBetween(today(now, timezone), date) <= 0) {
-      throw new AppError('invalid_input', 'The test date must be in the future');
+      throw new CodedError('back.progress.test_date_past', 'The test date must be in the future');
     }
     const current = await store.getTest(userId);
     await store.setTest(userId, { date, type: type ?? current.type });

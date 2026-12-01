@@ -47,7 +47,7 @@ describe('fake api (develop and test the app without the back)', () => {
     const s = await api.startSession({ mode: 'daily' });
     await api.completeSession(s.sessionId, { answers: [] });
     await expect(api.completeSession(s.sessionId, { answers: [] })).rejects.toMatchObject({
-      code: 'conflict',
+      code: 'back.game.session_completed',
     });
   });
 
@@ -56,7 +56,7 @@ describe('fake api (develop and test the app without the back)', () => {
     const s = await api.startSession({ mode: 'daily' });
     const q = s.questions[0]!;
     await expect(api.readExplanation(s.sessionId, q.id)).rejects.toMatchObject({
-      code: 'account_required',
+      code: 'back.identity.account_required',
     });
     expect((await api.linkAccount()).isAnonymous).toBe(false);
     expect(await api.readExplanation(s.sessionId, q.id)).toEqual({ awarded: true, xp: 2 });
@@ -67,7 +67,7 @@ describe('fake api (develop and test the app without the back)', () => {
     const api = createFakeApi();
     await api.startSession({ mode: 'full_test' });
     await expect(api.startSession({ mode: 'full_test' })).rejects.toMatchObject({
-      code: 'quota_exceeded',
+      code: 'back.entitlements.quota_exceeded',
     });
     expect((await api.getEntitlements()).fullTestsLeft).toBe(0);
   });
@@ -86,7 +86,7 @@ describe('fake api (develop and test the app without the back)', () => {
     await api.setTestDate({ date: '2099-01-01' });
     expect((await api.getReadiness()).testDate).toBe('2099-01-01');
     await expect(api.setTestDate({ date: '2000-01-01' })).rejects.toMatchObject({
-      code: 'invalid_input',
+      code: 'back.progress.test_date_past',
     });
   });
 });
@@ -110,5 +110,23 @@ describe('fake focus', () => {
       { category: 'verbal', rate: null },
       { category: 'numeric', rate: null },
     ]);
+  });
+});
+
+describe('fake stats (Premium)', () => {
+  it('premium_required for a free player', async () => {
+    await expect(createFakeApi().getStats()).rejects.toMatchObject({
+      code: 'back.entitlements.premium_required',
+    });
+  });
+  it('rate per category for a Premium player, null when never played', async () => {
+    const api = createFakeApi({ premium: true });
+    const s = await api.startSession({ mode: 'training', category: 'numeric' });
+    await api.completeSession(s.sessionId, { answers: allRight(s) });
+    const stats = await api.getStats();
+    expect(stats.map((c) => c.category)).toEqual(['sequence', 'verbal', 'numeric', 'deduction']);
+    expect(stats.find((c) => c.category === 'numeric')).toMatchObject({ rate: 100 });
+    expect(stats.find((c) => c.category === 'verbal')).toMatchObject({ answered: 0, rate: null });
+    expect((await api.getEntitlements()).premium).toBe(true);
   });
 });

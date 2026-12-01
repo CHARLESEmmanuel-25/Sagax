@@ -20,7 +20,7 @@ describe('full test quota (F17, F33)', () => {
       fullTestsLeft: 0,
     });
     await expect(consumeFullTest(store, 'u1', sunday, 'Europe/Paris')).rejects.toMatchObject({
-      code: 'quota_exceeded',
+      code: 'back.entitlements.quota_exceeded',
     });
 
     expect((await getEntitlements(store, 'u1', nextMonday, 'Europe/Paris')).fullTestsLeft).toBe(1);

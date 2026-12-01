@@ -1,4 +1,6 @@
 import type {
+  AppError,
+  CategoryStatsView,
   CompleteSessionRequest,
   CreateSessionRequest,
   CreateSessionResponse,
@@ -23,6 +25,8 @@ export interface SagaxApi {
   getReadiness(): Promise<Readiness>;
   /** The categories the next daily session favours (home « Priorité »). */
   getFocus(): Promise<Focus>;
+  /** Rate per category (Premium only: premium_required otherwise). */
+  getStats(): Promise<CategoryStatsView>;
   setTestDate(request: Omit<TestDateRequest, 'timezone'>): Promise<TestDateResponse>;
   startSession(request: Omit<CreateSessionRequest, 'timezone'>): Promise<CreateSessionResponse>;
   completeSession(
@@ -30,4 +34,6 @@ export interface SagaxApi {
     request: Omit<CompleteSessionRequest, 'timezone'>,
   ): Promise<SessionSummary>;
   readExplanation(sessionId: string, questionId: string): Promise<ExplanationReadResponse>;
+  /** A front error for the back's logs (errors module only; never goes through onFailure). */
+  reportClientError(e: AppError): Promise<void>;
 }

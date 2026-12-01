@@ -1,5 +1,5 @@
 import type { Context, Handler, MiddlewareHandler } from 'hono';
-import { AppError } from '../../core/errors.ts';
+import { CodedError } from '../../core/errors.ts';
 import type { AppEnv } from '../../core/http.ts';
 import { deleteAccount, ensureProfile, syncLinkedAccount } from './service.ts';
 import type { IdentityContext, IdentityDeps } from './types.ts';
@@ -16,7 +16,7 @@ export function createIdentityHttp(deps: IdentityDeps) {
   const requireUser: MiddlewareHandler<AppEnv> = async (c, next) => {
     const token = c.req.header('authorization')?.match(/^Bearer (.+)$/)?.[1];
     const user = token ? await deps.auth.getUser(token) : null;
-    if (!user) throw new AppError('unauthorized', 'Missing or invalid token');
+    if (!user) throw new CodedError('back.identity.unauthorized', 'Missing or invalid token');
     c.set('user', user);
     await next();
   };

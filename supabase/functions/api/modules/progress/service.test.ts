@@ -56,7 +56,7 @@ describe('test date (F03)', () => {
   it('future only, removable', async () => {
     const { progress } = setup();
     await expect(progress.setTestDate('u1', '2026-12-01', now, tz)).rejects.toMatchObject({
-      code: 'invalid_input',
+      code: 'back.progress.test_date_past',
     });
     expect(await progress.setTestDate('u1', '2026-12-20', now, tz)).toEqual({
       testDate: '2026-12-20',
@@ -91,7 +91,7 @@ describe('readiness (F28), open to everyone', () => {
 describe('progress (F26)', () => {
   it('account required', async () => {
     await expect(setup().progress.progress(anonymous, now, tz)).rejects.toMatchObject({
-      code: 'account_required',
+      code: 'back.identity.account_required',
     });
   });
 
@@ -121,13 +121,13 @@ describe('stats (F27) and plan (F29): Premium', () => {
   it('account then Premium required', async () => {
     const { progress } = setup(false);
     await expect(progress.stats(anonymous, now, tz)).rejects.toMatchObject({
-      code: 'account_required',
+      code: 'back.identity.account_required',
     });
     await expect(progress.stats(member, now, tz)).rejects.toMatchObject({
-      code: 'premium_required',
+      code: 'back.entitlements.premium_required',
     });
     await expect(progress.plan(member, now, tz)).rejects.toMatchObject({
-      code: 'premium_required',
+      code: 'back.entitlements.premium_required',
     });
   });
 

@@ -1,4 +1,6 @@
+import type { AppError } from '@sagax/shared';
 import { describe, expect, it } from 'vitest';
+import { errors } from '../errors/index.ts';
 import { createMemoryTracer } from '../tracer/index.ts';
 import { createAuth, type AuthClient, type AuthSession } from './session.ts';
 
@@ -8,6 +10,9 @@ function fakeClient(existing: AuthSession | null = null) {
   let failNext = false;
   const client: AuthClient = {
     getSession: async () => session,
+    signOut: async () => {
+      session = null;
+    },
     signInAnonymously: async () => {
       signIns++;
       await Promise.resolve();
@@ -53,15 +58,28 @@ describe('auth: anonymous session at first launch', () => {
     expect(await auth.getToken()).toBe('jwt-1');
   });
 
-  it('a failed sign-in is traced, and the next ready() tries again', async () => {
+  it('a failed sign-in goes to the error funnel, and the next ready() tries again', async () => {
     const fake = fakeClient();
     fake.failNext();
-    const { tracer, records } = createMemoryTracer();
-    const auth = createAuth(fake.client, tracer);
+    const captured: AppError[] = [];
+    errors.configure({ dev: true, log: (e) => captured.push(e) });
+    const auth = createAuth(fake.client, createMemoryTracer().tracer);
     await expect(auth.ready()).rejects.toThrow('auth down');
-    expect(records).toContainEqual(
-      expect.objectContaining({ kind: 'error', message: 'auth down' }),
+    expect(captured).toContainEqual(
+      expect.objectContaining({ source: 'front', code: 'front.auth.sign_in_failed' }),
     );
     expect(await auth.ready()).toMatchObject({ accessToken: 'jwt-2' });
+  });
+});
+
+describe('auth: reset the app (dev)', () => {
+  it('signs out, then ready() creates a new anonymous player', async () => {
+    const fake = fakeClient({ accessToken: 'old', userId: 'u0', isAnonymous: true });
+    const auth = createAuth(fake.client, createMemoryTracer().tracer);
+    expect((await auth.ready()).accessToken).toBe('old');
+    await auth.reset();
+    expect(await auth.getToken()).toBeNull();
+    expect((await auth.ready()).accessToken).toBe('jwt-1');
+    expect(fake.signIns()).toBe(1);
   });
 });

@@ -1,3 +1,4 @@
+import type { AppError } from '@sagax/shared';
 import { scrub, scrubText } from './scrub.ts';
 
 export type Level = 'debug' | 'info' | 'warn' | 'error';
@@ -8,7 +9,7 @@ export type TraceRecord = Base &
   (
     | { kind: 'log'; level: Level; message: string }
     | { kind: 'span'; name: string; ok: boolean; durationMs: number }
-    | { kind: 'error'; errorName: string; message: string; stack?: string }
+    | { kind: 'error'; errorName: string; message: string; stack?: string; level?: Level }
     | { kind: 'track'; event: string }
   );
 
@@ -23,6 +24,8 @@ export interface Tracer {
   log(level: Level, message: string, attrs?: Attrs): void;
   error(err: unknown, context?: Attrs): void;
   track(event: string, props?: Attrs): void;
+  /** An AppError (back or front) as one error record: code, source, module, where it happened. */
+  report(e: AppError, level?: 'info' | 'warn' | 'error'): void;
 }
 
 export type TracerOptions = {
@@ -95,6 +98,20 @@ export function createTracer({
     },
     track(event, props) {
       emit({ kind: 'track', event }, props);
+    },
+    report(e, level = 'error') {
+      if (LEVELS.indexOf(level) < LEVELS.indexOf(minLevel)) return;
+      const { message, stack, code, ...context } = e;
+      emit(
+        {
+          kind: 'error',
+          level,
+          errorName: code,
+          message: scrubText(message),
+          ...(stack === undefined ? {} : { stack: scrubText(stack) }),
+        },
+        { ...context, code },
+      );
     },
   };
 }

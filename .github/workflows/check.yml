@@ -1,4 +1,5 @@
 # Type check, lint, format, Deno check and unit tests. No secret, no network to Supabase.
+# Branches: feature branches → develop (preprod) → main (production, only from develop).
 name: check
 
 on:
@@ -24,3 +25,17 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+
+  # main is production: it only takes develop, already checked and deployed to preprod.
+  main-from-develop:
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Only develop goes to main
+        env:
+          HEAD: ${{ github.head_ref }}
+        run: |
+          if [ "$HEAD" != "develop" ]; then
+            echo "::error::main (production) only takes develop (preprod). Open the pull request to develop."
+            exit 1
+          fi

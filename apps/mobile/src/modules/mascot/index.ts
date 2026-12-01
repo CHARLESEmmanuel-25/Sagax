@@ -3,6 +3,8 @@ export { MESSAGES, type Message, type Mood, type Situation } from './messages.ts
 export {
   answerSituation,
   createSax,
+  endSituation,
+  homeSituation,
   sax,
   type Answer,
   type Said,

@@ -1,4 +1,5 @@
 import type { Tracer } from '../tracer/index.ts';
+import { errors } from '../errors/index.ts';
 
 export type AuthSession = { accessToken: string; userId: string; isAnonymous: boolean };
 
@@ -7,6 +8,8 @@ export interface AuthClient {
   /** Current session, refreshed by the client if needed; null if never signed in. */
   getSession(): Promise<AuthSession | null>;
   signInAnonymously(): Promise<AuthSession>;
+  /** Forgets the session stored on the phone (the player on the back is left as is). */
+  signOut(): Promise<void>;
 }
 
 export type Auth = {
@@ -14,6 +17,8 @@ export type Auth = {
   ready(): Promise<AuthSession>;
   /** For the api client: the current access token, null before sign-in. */
   getToken(): Promise<string | null>;
+  /** Dev « Réinitialiser l'app »: forget the local player; the next ready() starts a new one. */
+  reset(): Promise<void>;
 };
 
 export function createAuth(client: AuthClient, tracer: Tracer): Auth {
@@ -34,13 +39,18 @@ export function createAuth(client: AuthClient, tracer: Tracer): Auth {
       // Concurrent callers share one sign-in; a failure lets the next call retry.
       pending ??= start().catch((err: unknown) => {
         pending = null;
-        tracer.error(err, { step: 'auth.ready' });
+        errors.capture(err, { code: 'front.auth.sign_in_failed' });
         throw err;
       });
       return pending;
     },
     async getToken() {
       return (await client.getSession())?.accessToken ?? null;
+    },
+    async reset() {
+      pending = null;
+      await client.signOut();
+      tracer.track('app_reset');
     },
   };
 }
@@ -52,5 +62,8 @@ export function createFakeAuthClient(): AuthClient {
     getSession: async () => session,
     signInAnonymously: async () =>
       (session = { accessToken: 'fake-token', userId: 'fake-user', isAnonymous: true }),
+    signOut: async () => {
+      session = null;
+    },
   };
 }

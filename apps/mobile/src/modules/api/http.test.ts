@@ -75,21 +75,44 @@ describe('http api', () => {
 
   it('maps the back error body to a typed ApiError', async () => {
     const { api } = setup(() =>
-      json({ error: { code: 'quota_exceeded', message: 'No full test' } }, 403),
+      json(
+        { code: 'back.entitlements.quota_exceeded', message: 'No full test', requestId: 'r-back' },
+        403,
+      ),
     );
     const err = await api.startSession({ mode: 'full_test' }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiError);
-    expect(err).toMatchObject({ status: 403, code: 'quota_exceeded' });
+    expect(err).toMatchObject({
+      status: 403,
+      code: 'back.entitlements.quota_exceeded',
+      requestId: 'r-back',
+      refused: true,
+    });
+  });
+
+  it('old answer format still read (until the api function is redeployed)', async () => {
+    const { api } = setup(() => json({ error: { code: 'premium_required', message: 'x' } }, 403));
+    await expect(api.getStats()).rejects.toMatchObject({
+      code: 'back.entitlements.premium_required',
+    });
   });
 
   it('unknown error shapes and network failures still give an ApiError', async () => {
     const broken = setup(() => new Response('<html>', { status: 502 }));
-    await expect(broken.api.getMe()).rejects.toMatchObject({ status: 502, code: 'internal' });
+    await expect(broken.api.getMe()).rejects.toMatchObject({
+      status: 502,
+      code: 'back.core.internal',
+    });
+    const odd = setup(() => json({ code: 'made.up.code' }, 418));
+    await expect(odd.api.getMe()).rejects.toMatchObject({ code: 'front.api.bad_response' });
 
     const offline = setup(() => {
       throw new TypeError('Network request failed');
     });
-    await expect(offline.api.getMe()).rejects.toMatchObject({ status: 0, code: 'network' });
+    const err = await offline.api.getMe().catch((e: unknown) => e);
+    expect(err).toMatchObject({ status: 0, code: 'front.api.network', refused: false });
+    // The request id of the call, to find it in the back's logs.
+    expect((err as ApiError).requestId).toBe(offline.calls[0]?.headers['x-request-id']);
   });
 });
 
@@ -98,5 +121,15 @@ describe('focus route', () => {
     const { api, calls } = setup(() => json({ categories: [] }));
     expect(await api.getFocus()).toEqual({ categories: [] });
     expect(calls[0]?.url).toBe('https://ref.supabase.co/functions/v1/api/me/focus');
+  });
+});
+
+describe('stats route (Premium)', () => {
+  it('GET /api/me/stats with the time zone', async () => {
+    const { api, calls } = setup(() => json([]));
+    expect(await api.getStats()).toEqual([]);
+    expect(calls[0]?.url).toBe(
+      'https://ref.supabase.co/functions/v1/api/me/stats?timezone=Europe%2FParis',
+    );
   });
 });

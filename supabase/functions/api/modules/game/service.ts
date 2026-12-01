@@ -8,7 +8,7 @@ import type {
   SessionSummary,
 } from '@sagax/shared';
 import { CATEGORIES } from '@sagax/shared';
-import { AppError } from '../../core/errors.ts';
+import { CodedError } from '../../core/errors.ts';
 import { INITIAL_DIFFICULTY, nextDifficulty } from '../questions/index.ts';
 import { buildBatch, emptyStats, placementDifficulty, weakestCategories } from './batch.ts';
 import type { GameContext, GameStore, PlayerState, StoredSession } from './types.ts';
@@ -29,7 +29,7 @@ export async function startSession(
   options: StartOptions = {},
 ): Promise<CreateSessionResponse> {
   if (mode === 'training' && !options.category) {
-    throw new AppError('invalid_input', 'Training needs a category');
+    throw new CodedError('back.game.category_required', 'Training needs a category');
   }
   if (mode === 'full_test') await options.consumeFullTest?.(userId);
 
@@ -59,7 +59,8 @@ export type GameResult = Omit<SessionSummary, 'reward'>;
 
 async function ownSession(ctx: GameContext, userId: string, sessionId: string) {
   const session = await ctx.store.getSession(sessionId);
-  if (!session || session.userId !== userId) throw new AppError('not_found', 'Session not found');
+  if (!session || session.userId !== userId)
+    throw new CodedError('back.game.session_not_found', 'Session not found');
   return session;
 }
 
@@ -72,14 +73,15 @@ export async function completeSession(
   timezone: string,
 ): Promise<GameResult> {
   const session = await ownSession(ctx, userId, sessionId);
-  if (session.completedAt) throw new AppError('conflict', 'Session already completed');
+  if (session.completedAt)
+    throw new CodedError('back.game.session_completed', 'Session already completed');
 
   const byId = new Map(session.questions.map((q) => [q.id, q]));
   const seen = new Set<string>();
   const graded = answers.map((a) => {
     const question = byId.get(a.questionId);
     if (!question || seen.has(a.questionId)) {
-      throw new AppError('invalid_input', 'Unknown or duplicate question');
+      throw new CodedError('back.game.unknown_question', 'Unknown or duplicate question');
     }
     seen.add(a.questionId);
     return { question, correct: a.choiceIndex === question.answerIndex, timeMs: a.timeMs };
@@ -154,7 +156,7 @@ export async function readExplanation(
 ): Promise<{ awarded: boolean }> {
   const session = await ownSession(ctx, userId, sessionId);
   if (!session.questions.some((q) => q.id === questionId)) {
-    throw new AppError('not_found', 'Question not found');
+    throw new CodedError('back.game.question_not_found', 'Question not found');
   }
   if (session.explanationsRead.includes(questionId)) return { awarded: false };
   await ctx.store.saveSession({

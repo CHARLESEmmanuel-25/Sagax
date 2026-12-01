@@ -1,6 +1,7 @@
 // In-memory stand-in for the back, to build and test screens without it.
 // Approximate rules on purpose: the back stays the reference for XP, levels and medals.
 import type {
+  AppError,
   Category,
   EngagementView,
   MedalId,
@@ -148,10 +149,12 @@ function makeQuestion(category: Category, n: number, id: string): Question {
   }
 }
 
-export type FakeApiOptions = { registered?: boolean; now?: () => Date };
+export type FakeApiOptions = { registered?: boolean; premium?: boolean; now?: () => Date };
 
 export function createFakeApi(options: FakeApiOptions = {}): SagaxApi {
   const now = options.now ?? (() => new Date());
+  /** Front errors « sent to the back » (dev and tests). */
+  const reported: AppError[] = [];
   const today = () => now().toISOString().slice(0, 10);
   const profile: Profile = {
     userId: 'fake-user',
@@ -211,7 +214,7 @@ export function createFakeApi(options: FakeApiOptions = {}): SagaxApi {
     deleteAccount: async () => undefined,
     getEngagement: async () => engagement(),
     getEntitlements: async () => ({
-      premium: false,
+      premium: !!options.premium,
       trial: false,
       premiumUntil: null,
       fullTestsLeft: Math.max(0, 1 - state.fullTestsUsed),
@@ -226,6 +229,22 @@ export function createFakeApi(options: FakeApiOptions = {}): SagaxApi {
         daysLeft,
         score: Math.min(100, Math.round(state.totalCorrect / 2)),
       };
+    },
+    reportClientError: async (e) => {
+      reported.push(e);
+    },
+    getStats: async () => {
+      if (!options.premium)
+        throw new ApiError(403, 'back.entitlements.premium_required', 'Premium feature');
+      return CATEGORIES.map((category) => ({
+        category,
+        answered: stats[category].answered,
+        correct: stats[category].correct,
+        rate: stats[category].answered
+          ? Math.round((100 * stats[category].correct) / stats[category].answered)
+          : null,
+        trend: [],
+      }));
     },
     getFocus: async () => {
       // Same rule as the back: never played first, then the lowest rate; ties keep CATEGORIES order.
@@ -244,17 +263,25 @@ export function createFakeApi(options: FakeApiOptions = {}): SagaxApi {
     },
     setTestDate: async ({ date, testType }) => {
       if (date !== null && date <= today())
-        throw new ApiError(400, 'invalid_input', 'The test date must be in the future');
+        throw new ApiError(
+          400,
+          'back.progress.test_date_past',
+          'The test date must be in the future',
+        );
       state.testDate = date;
       if (testType) state.testType = testType;
       return { testDate: date };
     },
     startSession: async ({ mode, category }) => {
       if (mode === 'training' && !category)
-        throw new ApiError(400, 'invalid_input', 'Training needs a category');
+        throw new ApiError(400, 'back.game.category_required', 'Training needs a category');
       if (mode === 'full_test') {
         if (state.fullTestsUsed >= 1)
-          throw new ApiError(403, 'quota_exceeded', 'No free full test left this week');
+          throw new ApiError(
+            403,
+            'back.entitlements.quota_exceeded',
+            'No free full test left this week',
+          );
         state.fullTestsUsed++;
       }
       const questions = Array.from({ length: SIZE[mode] }, (_, i) => {
@@ -267,8 +294,9 @@ export function createFakeApi(options: FakeApiOptions = {}): SagaxApi {
     },
     completeSession: async (sessionId, { answers }) => {
       const s = sessions.get(sessionId);
-      if (!s) throw new ApiError(404, 'not_found', 'Session not found');
-      if (s.done) throw new ApiError(409, 'conflict', 'Session already completed');
+      if (!s) throw new ApiError(404, 'back.game.session_not_found', 'Session not found');
+      if (s.done)
+        throw new ApiError(409, 'back.game.session_completed', 'Session already completed');
       s.done = true;
       const graded = answers.map((a) => {
         const q = s.questions.find((x) => x.id === a.questionId);
@@ -339,10 +367,14 @@ export function createFakeApi(options: FakeApiOptions = {}): SagaxApi {
     },
     readExplanation: async (sessionId, questionId) => {
       if (profile.isAnonymous)
-        throw new ApiError(403, 'account_required', 'Create an account to read explanations');
+        throw new ApiError(
+          403,
+          'back.identity.account_required',
+          'Create an account to read explanations',
+        );
       const s = sessions.get(sessionId);
       if (!s || !s.questions.some((q) => q.id === questionId))
-        throw new ApiError(404, 'not_found', 'Question not found');
+        throw new ApiError(404, 'back.game.question_not_found', 'Question not found');
       if (s.read.has(questionId)) return { awarded: false, xp: 0 };
       s.read.add(questionId);
       state.xp += 2;

@@ -1,35 +1,35 @@
 import { Redirect } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
-import { colors } from '../modules/ui/index.ts';
+import { useCallback, useEffect, useState } from 'react';
+import { entryRoute } from '../modules/onboarding/index.ts';
+import { errors } from '../modules/errors/index.ts';
+import { Loading, Problem } from '../modules/ui/index.ts';
 import { useServices } from '../services-context.tsx';
 
-/** First launch (no « Premier pas » yet) → onboarding; otherwise → home. */
+/** New player → Bienvenue; returning player → home; back down → Sax « oups » and Réessayer. */
 export default function Entry() {
   const { api } = useServices();
-  const [target, setTarget] = useState<'/onboarding' | '/home' | null>(null);
+  const [target, setTarget] = useState<ReturnType<typeof entryRoute> | null>(null);
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setTarget(null);
     api.getEngagement().then(
-      (e) =>
-        setTarget(
-          e.medals.some((m) => m.id === 'first_step' && m.earned) ? '/home' : '/onboarding',
-        ),
-      () => setTarget('/onboarding'),
+      (engagement) => setTarget(entryRoute({ ok: true, engagement })),
+      (err: unknown) => {
+        errors.capture(err, { screen: 'entry' });
+        setTarget(entryRoute({ ok: false }));
+      },
     );
   }, [api]);
+  useEffect(load, [load]);
 
+  if (target === 'error')
+    return (
+      <Problem
+        title="Oups, Sax n’arrive pas à joindre le serveur."
+        text="Vérifie ta connexion, puis on réessaie."
+        onPress={load}
+      />
+    );
   if (target) return <Redirect href={target} />;
-  return (
-    <View
-      style={{
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: colors.fond,
-      }}
-    >
-      <ActivityIndicator color={colors.bleu} />
-    </View>
-  );
+  return <Loading />;
 }

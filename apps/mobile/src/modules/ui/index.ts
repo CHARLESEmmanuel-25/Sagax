@@ -6,6 +6,7 @@ export {
   Card,
   Chip,
   Medal,
+  MedalBadge,
   OopsPanel,
   QuestionCard,
   Screen,
@@ -14,12 +15,17 @@ export {
   type AnswerState,
 } from './components.tsx';
 export { useAppFonts } from './fonts.ts';
+export { SaxBubble } from './sax-bubble.tsx';
+export { Icon, type IconName } from './icons.tsx';
+export { CubeRain, FillBar, Lively, Shake, XpFloat, useCountUp } from './motion.tsx';
+export { Avatar, IconButton, Loading, Problem, TopBar, goBack, goHome } from './nav.tsx';
 export {
   EXTRUDE,
   colors,
   fonts,
   radius,
   shadows,
+  sizes,
   spacing,
   type,
   type ColorToken,

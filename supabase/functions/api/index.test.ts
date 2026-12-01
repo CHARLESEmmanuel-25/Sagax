@@ -72,7 +72,11 @@ describe('errors', () => {
     const { app, records } = setup();
     const res = await app.request('/api/nope');
     expect(res.status).toBe(404);
-    expect(await res.json()).toEqual({ error: { code: 'not_found', message: 'Route not found' } });
+    expect(await res.json()).toEqual({
+      code: 'back.core.route_not_found',
+      message: 'Route not found',
+      requestId: res.headers.get('x-request-id'),
+    });
     expect(records).toContainEqual(
       expect.objectContaining({ kind: 'span', attrs: { status: 404 } }),
     );
@@ -276,7 +280,7 @@ describe('step 6 routes', () => {
     expect(await left()).toBe(0);
     const refused = await app.request('/api/sessions', post('', { mode: 'full_test' }));
     expect(refused.status).toBe(403);
-    expect(await refused.json()).toMatchObject({ error: { code: 'quota_exceeded' } });
+    expect(await refused.json()).toMatchObject({ code: 'back.entitlements.quota_exceeded' });
   });
 
   it('training: category required (400), then 10 questions of that category', async () => {
@@ -311,18 +315,18 @@ describe('progress routes (step 7)', () => {
 
     const refused = await app.request(...get('/api/me/progress'));
     expect(refused.status).toBe(403);
-    expect(await refused.json()).toMatchObject({ error: { code: 'account_required' } });
+    expect(await refused.json()).toMatchObject({ code: 'back.identity.account_required' });
     expect((await app.request(...get('/api/me/stats'))).status).toBe(403);
 
     expect(records).toContainEqual(
       expect.objectContaining({
-        kind: 'log',
+        kind: 'error',
         level: 'info',
-        message: 'request refused',
-        attrs: { status: 403, code: 'account_required' },
+        errorName: 'back.identity.account_required',
+        attrs: expect.objectContaining({ source: 'back', module: 'identity' }),
       }),
     );
-    expect(records.some((r) => r.kind === 'error')).toBe(false);
+    expect(records.some((r) => r.kind === 'error' && r.level === 'error')).toBe(false);
   });
 
   it('registered, not Premium: progress yes, stats and plan premium_required', async () => {
@@ -331,7 +335,7 @@ describe('progress routes (step 7)', () => {
     expect((await app.request(...get('/api/me/progress'))).status).toBe(200);
     const stats = await app.request(...get('/api/me/stats'));
     expect(stats.status).toBe(403);
-    expect(await stats.json()).toMatchObject({ error: { code: 'premium_required' } });
+    expect(await stats.json()).toMatchObject({ code: 'back.entitlements.premium_required' });
     expect((await app.request(...get('/api/me/plan'))).status).toBe(403);
   });
 
@@ -354,7 +358,7 @@ describe('error logging', () => {
       (await app.request(...(['/api/me', { headers: bearer('token-u1') }] as const))).status,
     ).toBe(500);
     expect(records).toContainEqual(
-      expect.objectContaining({ kind: 'error', message: 'auth down' }),
+      expect.objectContaining({ kind: 'error', level: 'error', message: 'Error: auth down' }),
     );
   });
 });
@@ -458,8 +462,113 @@ describe('every protected route requires a token (the gateway does not check JWT
       ]) {
         const res = await app.request(url, init(headers));
         expect(res.status, JSON.stringify(headers)).toBe(401);
-        expect(await res.json()).toMatchObject({ error: { code: 'unauthorized' } });
+        expect(await res.json()).toMatchObject({ code: 'back.identity.unauthorized' });
       }
     },
   );
+});
+
+describe('error funnel (app.onError)', () => {
+  it('an unknown error: clean AppError in the logs, no stack nor detail in the answer', async () => {
+    const { app, auth, records } = setup();
+    auth.addUser({ id: 'u1', isAnonymous: true, providers: [] });
+    auth.getUser = async () => {
+      throw new TypeError('db timeout for jo@ex.fr at host 10.0.0.1');
+    };
+    const res = await app.request('/api/me', {
+      headers: { ...bearer('token-u1'), 'x-request-id': 'req-9' },
+    });
+    expect(res.status).toBe(500);
+    const body = await res.json();
+    expect(body).toEqual({
+      code: 'back.core.internal',
+      message: 'Internal error',
+      requestId: 'req-9',
+    });
+    expect(JSON.stringify(body)).not.toMatch(/stack|TypeError|timeout|10\.0\.0\.1/);
+    expect(records).toContainEqual(
+      expect.objectContaining({
+        kind: 'error',
+        level: 'error',
+        requestId: 'req-9',
+        errorName: 'back.core.internal',
+        message: 'TypeError: db timeout for [email] at host 10.0.0.1',
+        attrs: expect.objectContaining({ source: 'back', module: 'core', route: '/api/me' }),
+      }),
+    );
+  });
+});
+
+describe('POST /api/client-errors', () => {
+  const report = {
+    source: 'front',
+    module: 'api',
+    code: 'front.api.http_error',
+    message: 'Session failed to start',
+    requestId: 'req-42',
+    screen: 'session',
+    cause: 'back.game.session_not_found',
+    appVersion: '0.1.0',
+  };
+  const send = (body: unknown, headers: Record<string, string> = {}) =>
+    [
+      '/api/client-errors',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...bearer('token-u1'), ...headers },
+        body: typeof body === 'string' ? body : JSON.stringify(body),
+      },
+    ] as const;
+  const ready = () => {
+    const s = setup();
+    s.auth.addUser({ id: 'u1', isAnonymous: true, providers: [] });
+    return s;
+  };
+
+  it('logs a front AppError with source front, under the request id of the failed call', async () => {
+    const { app, records } = ready();
+    const res = await app.request(...send(report, { 'x-request-id': 'req-42' }));
+    expect(res.status).toBe(204);
+    expect(records).toContainEqual(
+      expect.objectContaining({
+        kind: 'error',
+        requestId: 'req-42',
+        errorName: 'front.api.http_error',
+        attrs: expect.objectContaining({
+          source: 'front',
+          screen: 'session',
+          cause: 'back.game.session_not_found',
+        }),
+      }),
+    );
+  });
+
+  it('refuses an invalid format: unknown code, back source, extra field, too big, not JSON', async () => {
+    const { app } = ready();
+    for (const bad of [
+      { ...report, code: 'front.api.made_up' },
+      { ...report, code: 'free text' },
+      { ...report, source: 'back' },
+      { ...report, module: 'game' },
+      { ...report, email: 'jo@ex.fr' },
+      { ...report, message: 'x'.repeat(301) },
+      { ...report, stack: 'y'.repeat(9_000) },
+      'not json',
+    ]) {
+      const res = await app.request(...send(bad));
+      expect(res.status, JSON.stringify(bad).slice(0, 60)).toBe(400);
+      expect(await res.json()).toMatchObject({ code: 'back.core.invalid_input' });
+    }
+  });
+
+  it('needs a player, and is rate limited per player', async () => {
+    const { app } = ready();
+    expect((await app.request('/api/client-errors', { method: 'POST', body: '{}' })).status).toBe(
+      401,
+    );
+    const statuses: number[] = [];
+    for (let i = 0; i < 31; i++) statuses.push((await app.request(...send(report))).status);
+    expect(statuses.slice(0, 30).every((s) => s === 204)).toBe(true);
+    expect(statuses[30]).toBe(429);
+  });
 });
