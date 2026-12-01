@@ -30,6 +30,26 @@ export function answerSituation(a: Answer): Situation[] {
   ].filter((s): s is Situation => typeof s === 'string');
 }
 
+/** End of a session: a new level first, then by score (80 % and more, 50 to 79 %, under 50 %). */
+export function endSituation(end: {
+  percent: number;
+  mistakes: number;
+  leveledUp: boolean;
+  level: number;
+}): { situation: Situation; vars: Variables } {
+  const vars = { score: end.percent, mistakes: end.mistakes };
+  if (end.leveledUp) return { situation: 'levelUp', vars: { n: end.level, ...vars } };
+  const situation = end.percent >= 80 ? 'endHigh' : end.percent >= 50 ? 'endMid' : 'endLow';
+  return { situation, vars };
+}
+
+/** Sax's line on the home screen: the streak when there is one, a warm welcome otherwise. */
+export function homeSituation(streakDays: number): { situation: Situation; vars: Variables } {
+  if (streakDays >= 7 && streakDays % 7 === 0) return { situation: 'streakWeek', vars: {} };
+  if (streakDays >= 2) return { situation: 'streak', vars: { n: streakDays } };
+  return { situation: 'comeback', vars: {} };
+}
+
 const VARIABLE = /\{(\w+)\}/g;
 
 const fits = (m: Message, vars: Variables) =>

@@ -1,6 +1,8 @@
 import { Redirect } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { rememberLevel } from '../modules/engagement/index.ts';
+import { endSituation, sax, type Said } from '../modules/mascot/index.ts';
 import { buildResult, getFinished, type Mistake } from '../modules/game/index.ts';
 import {
   Blurred,
@@ -8,6 +10,7 @@ import {
   Button,
   Card,
   Chip,
+  SaxBubble,
   Screen,
   SegmentBar,
   colors,
@@ -28,6 +31,20 @@ export default function Result() {
   const finished = getFinished();
   const [isAnonymous, setIsAnonymous] = useState(true);
   const [showCorrection, setShowCorrection] = useState(false);
+  // Sax's end-of-session line, picked once for this screen.
+  const [said] = useState<Said | null>(() => {
+    if (!finished) return null;
+    const { score, reward } = finished.summary;
+    const end = endSituation({
+      percent: score.percent,
+      mistakes: score.total - score.correct,
+      leveledUp: reward.level.leveledUp,
+      level: reward.level.level,
+    });
+    return sax.say(end.situation, end.vars);
+  });
+  const level = finished?.summary.reward.level.level ?? 1;
+  useEffect(() => rememberLevel(level), [level]);
 
   useEffect(() => {
     auth.ready().then(
@@ -78,6 +95,7 @@ export default function Result() {
             <Txt v="display">Ton résultat</Txt>
             <Chip>{`${score.total} QUESTIONS`}</Chip>
           </View>
+          <SaxBubble mood={said?.mood ?? 'joy'} level={level} size={96} text={said?.text} />
           <Txt v="chiffre">{`${score.percent} %`}</Txt>
           <Txt>{`${score.correct} bonne${score.correct > 1 ? 's' : ''} réponse${score.correct > 1 ? 's' : ''} sur ${score.total}${summary.startingLevel ? ` · niveau de départ ${summary.startingLevel}` : ''}`}</Txt>
           <Card style={{ gap: spacing(3) }}>
@@ -111,6 +129,7 @@ export default function Result() {
     <Screen>
       <ScrollView contentContainerStyle={styles.body}>
         <Txt v="display">Séance terminée</Txt>
+        <SaxBubble mood={said?.mood ?? 'joy'} level={level} size={96} text={said?.text} />
         <Txt v="chiffre">{`${score.correct}/${score.total}`}</Txt>
         <View style={styles.chips}>
           <Chip tone="or">{`+${reward.xp.total} XP`}</Chip>

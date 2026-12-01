@@ -2,12 +2,14 @@ import { CATEGORIES } from '@sagax/shared';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { buildHome, type HomeView } from '../../modules/engagement/index.ts';
+import { buildHome, rememberLevel, type HomeView } from '../../modules/engagement/index.ts';
+import { homeSituation, sax, type Said } from '../../modules/mascot/index.ts';
 import { CATEGORY_LABELS } from '../../modules/game/index.ts';
 import {
   Avatar,
   Loading,
   Problem,
+  SaxBubble,
   Txt,
   Button,
   Card,
@@ -26,6 +28,7 @@ export default function Home() {
   const { api, tracer } = useServices();
   const [home, setHome] = useState<HomeView | null>(null);
   const [failed, setFailed] = useState(false);
+  const [said, setSaid] = useState<Said | null>(null);
 
   const load = useCallback(() => {
     setFailed(false);
@@ -35,7 +38,12 @@ export default function Home() {
       api.getFocus(),
       api.getEntitlements(),
     ]).then(
-      ([e, r, f, rights]) => setHome(buildHome(e, r, f, rights)),
+      ([e, r, f, rights]) => {
+        rememberLevel(e.level.level);
+        const line = homeSituation(e.streak.days);
+        setSaid(sax.say(line.situation, line.vars));
+        setHome(buildHome(e, r, f, rights));
+      },
       (err: unknown) => {
         tracer.error(err, { screen: 'home' });
         setFailed(true);
@@ -83,8 +91,14 @@ export default function Home() {
           </View>
         </View>
 
+        {!home.testCard && (
+          <SaxBubble mood={said?.mood} level={home.level} size={96} text={said?.text} />
+        )}
         {home.testCard && (
           <View style={styles.testCard}>
+            <View style={styles.cardSax}>
+              <SaxBubble mood={said?.mood} level={home.level} size={96} />
+            </View>
             <Txt v="data" color="or">
               {home.testCard.label}
             </Txt>
@@ -96,6 +110,11 @@ export default function Home() {
               tone="or"
               label={`${home.testCard.readiness}/100`}
             />
+            {said && (
+              <View style={styles.cardBubble}>
+                <Txt>{said.text}</Txt>
+              </View>
+            )}
           </View>
         )}
 
@@ -169,6 +188,14 @@ const styles = StyleSheet.create({
     gap: spacing(2),
     borderBottomWidth: 4,
     borderBottomColor: colors.bleuDeep,
+  },
+  cardSax: { position: 'absolute', right: spacing(4), top: spacing(3) },
+  cardBubble: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing(3),
+    paddingVertical: spacing(2),
+    marginTop: spacing(2),
   },
   countdown: { fontFamily: fonts.rubik800, fontSize: 36, color: colors.surface },
   readiness: { fontFamily: fonts.inter500, fontSize: 15, color: colors.surface },

@@ -2,6 +2,7 @@ import type { EngagementView } from '@sagax/shared';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { rememberLevel } from '../../modules/engagement/index.ts';
 import { Sax } from '../../modules/mascot/index.ts';
 import {
   Avatar,
@@ -33,7 +34,10 @@ export default function Profile() {
   const load = useCallback(() => {
     setFailed(false);
     Promise.all([api.getEngagement(), auth.ready()]).then(
-      ([engagement, session]) => setMe({ engagement, anonymous: session.isAnonymous }),
+      ([engagement, session]) => {
+        rememberLevel(engagement.level.level);
+        setMe({ engagement, anonymous: session.isAnonymous });
+      },
       (err: unknown) => {
         tracer.error(err, { screen: 'profile' });
         setFailed(true);

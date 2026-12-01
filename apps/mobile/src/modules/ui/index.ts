@@ -14,6 +14,7 @@ export {
   type AnswerState,
 } from './components.tsx';
 export { useAppFonts } from './fonts.ts';
+export { SaxBubble } from './sax-bubble.tsx';
 export { Icon, type IconName } from './icons.tsx';
 export { Avatar, IconButton, Loading, Problem, TopBar, goBack, goHome } from './nav.tsx';
 export {

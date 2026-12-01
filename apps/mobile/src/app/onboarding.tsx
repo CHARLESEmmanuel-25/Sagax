@@ -1,11 +1,13 @@
 import type { TestType } from '@sagax/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Sax } from '../modules/mascot/index.ts';
 import {
   Button,
   EXTRUDE,
   Screen,
+  StairsWelcome,
   TopBar,
   Txt,
   colors,
@@ -22,6 +24,21 @@ const TEST_TYPES: { type: TestType; title: string; detail: string }[] = [
   { type: 'none', title: 'Je m’entraîne sans test prévu', detail: 'Pour garder le niveau' },
 ];
 
+/** escalier-bienvenue.svg is 390 × 330; Sax stands on the 2nd column (x 128–180, top at y 170). */
+const STAIRS = { width: 390, height: 330, saxHeight: 150, saxLeft: 105, saxTop: 32 } as const;
+
+function WelcomeStairs() {
+  const k = useWindowDimensions().width / STAIRS.width;
+  return (
+    <View style={[styles.stairs, { height: STAIRS.height * k }]}>
+      <StairsWelcome width={STAIRS.width * k} height={STAIRS.height * k} />
+      <View style={[styles.saxOnStairs, { left: STAIRS.saxLeft * k, top: STAIRS.saxTop * k }]}>
+        <Sax mood="joy" size={STAIRS.saxHeight * k} />
+      </View>
+    </View>
+  );
+}
+
 /** Bienvenue (no back), then Objectif (?step=goal, pushed: back arrow and iOS swipe). */
 export default function Onboarding() {
   const { api, tracer } = useServices();
@@ -37,10 +54,11 @@ export default function Onboarding() {
   if (step === 'welcome') {
     return (
       <Screen>
+        <View style={styles.brand}>
+          <Txt v="titre">Sagax</Txt>
+        </View>
+        <WelcomeStairs />
         <View style={styles.welcome}>
-          <Txt v="data" color="bleu">
-            Sagax
-          </Txt>
           <Txt v="display">Monte d’un niveau chaque jour.</Txt>
           <Txt color="inkMuted">
             Entraîne-toi aux tests d’aptitude des recruteurs : logique, verbal, calcul, déduction. 3
@@ -92,7 +110,10 @@ export default function Onboarding() {
 }
 
 const styles = StyleSheet.create({
-  welcome: { flex: 1, justifyContent: 'center', gap: spacing(4) },
+  brand: { paddingTop: spacing(4) },
+  welcome: { flex: 1, justifyContent: 'flex-end', gap: spacing(3), paddingBottom: spacing(6) },
+  stairs: { marginHorizontal: -spacing(4), marginTop: spacing(6) },
+  saxOnStairs: { position: 'absolute' },
   top: { flex: 1, gap: spacing(3), paddingTop: spacing(4) },
   footer: { gap: spacing(3), paddingBottom: spacing(4) },
   small: { ...type.petit, color: colors.inkMuted, textAlign: 'center' },

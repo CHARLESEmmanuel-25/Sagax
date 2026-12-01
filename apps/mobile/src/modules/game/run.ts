@@ -53,6 +53,26 @@ export function answer(run: Run, choiceIndex: number, timeMs: number): Run {
   };
 }
 
+/** What Sax reacts to after the last answer (same shape as the mascot's Answer). */
+export function answerFacts(run: Run, anonymous: boolean) {
+  const lastAnswer = run.answers[run.answers.length - 1];
+  const question = run.questions.find((q) => q.id === lastAnswer?.questionId);
+  if (!run.last || !lastAnswer || !question) return null;
+  if (!lastAnswer.correct) {
+    let mistakesInRow = 0;
+    for (let i = run.answers.length - 1; i >= 0 && run.answers[i]?.correct === false; i--)
+      mistakesInRow++;
+    return { correct: false as const, mistakesInRow, anonymous };
+  }
+  return {
+    correct: true as const,
+    afterMistake: run.answers[run.answers.length - 2]?.correct === false,
+    combo: run.combo,
+    difficulty: question.difficulty,
+    seconds: lastAnswer.timeMs / 1000,
+  };
+}
+
 export function next(run: Run): Run {
   const index = run.index + 1;
   return { ...run, index, last: null, finished: index >= run.questions.length };

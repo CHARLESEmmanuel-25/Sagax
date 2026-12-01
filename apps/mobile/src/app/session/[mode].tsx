@@ -3,8 +3,11 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ApiError } from '../../modules/api/index.ts';
+import { knownLevel } from '../../modules/engagement/index.ts';
+import { Sax, sax, type Said } from '../../modules/mascot/index.ts';
 import {
   answer,
+  answerFacts,
   CATEGORY_LABELS,
   comboLabel,
   currentQuestion,
@@ -28,6 +31,7 @@ import {
   IconButton,
   Loading,
   Problem,
+  SaxBubble,
   Screen,
   SegmentBar,
   colors,
@@ -52,6 +56,10 @@ export default function SessionScreen() {
   const [secondsLeft, setSecondsLeft] = useState<number | null>(rules.timeLimitS);
   const [problem, setProblem] = useState<string | null>(null);
   const [tipXp, setTipXp] = useState(false);
+  const [said, setSaid] = useState<Said | null>(() =>
+    mode === 'full_test' ? sax.say('beforeFullTest', {}, { fullTest: true }) : null,
+  );
+  const level = mode === 'placement' ? 1 : knownLevel();
   const shownAt = useRef(Date.now());
   const completing = useRef(false);
 
@@ -111,6 +119,7 @@ export default function SessionScreen() {
       const after = next(r);
       setSelected(null);
       setTipXp(false);
+      setSaid(null);
       shownAt.current = Date.now();
       if (after.finished) void complete(after);
       else setRun(after);
@@ -123,7 +132,11 @@ export default function SessionScreen() {
     const answered = answer(run, selected, Date.now() - shownAt.current);
     if (!rules.feedback) return advance(answered);
     setRun(answered);
-    if (answered.last?.correct || !rules.oupsPanel) setTimeout(() => advance(answered), 700);
+    const facts = answerFacts(answered, isAnonymous);
+    setSaid(facts && sax.react(facts));
+    // Long enough to read Sax, except in the 60 s sprint.
+    const pause = mode === 'sprint' ? 700 : 1400;
+    if (answered.last?.correct || !rules.oupsPanel) setTimeout(() => advance(answered), pause);
     else if (!isAnonymous && answered.last) {
       api.readExplanation(answered.sessionId, answered.last.questionId).then(
         (r) => setTipXp(r.awarded),
@@ -197,7 +210,12 @@ export default function SessionScreen() {
 
         {showOups && (
           <View style={styles.oups}>
-            <Txt v="titre">Oups ! Même les renards se trompent.</Txt>
+            <View style={styles.oupsHeader}>
+              <Sax mood="oops" level={level} size={88} />
+              <Txt v="titre" style={styles.grow}>
+                {said?.text ?? 'Pas encore !'}
+              </Txt>
+            </View>
             <Card>
               <View style={styles.tipHeader}>
                 <Txt v="data" color="violet">
@@ -214,6 +232,9 @@ export default function SessionScreen() {
         )}
       </ScrollView>
 
+      {!showOups && (
+        <SaxBubble mood={said?.mood ?? 'thinking'} level={level} size={56} text={said?.text} />
+      )}
       <View style={styles.footer}>
         {showOups ? (
           <Button onPress={() => advance(run)}>Compris, on continue</Button>
@@ -241,6 +262,8 @@ const styles = StyleSheet.create({
   prompt: { ...type.question, color: colors.ink, marginTop: spacing(2) },
   choices: { gap: spacing(3) },
   oups: { gap: spacing(3) },
+  oupsHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing(3) },
+  grow: { flex: 1 },
   tipHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',

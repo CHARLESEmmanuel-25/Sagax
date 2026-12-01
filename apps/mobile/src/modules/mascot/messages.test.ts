@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MESSAGES } from './messages.ts';
-import { answerSituation, createSax } from './sax.ts';
+import { answerSituation, createSax, endSituation, homeSituation } from './sax.ts';
 
 const FORBIDDEN = [
   'génie',
@@ -167,5 +167,35 @@ describe('answerSituation (priority: comeback > combo > difficulty 3 > fast > co
     const said = sax.react({ ...right, combo: 3, difficulty: 3 }, { fullTest: true });
     expect(MESSAGES.hard.messages.map((m) => m.text)).toContain(said?.text);
     expect(sax.react({ ...right, combo: 3 })?.text).toBe(MESSAGES.combo3.messages[0]?.text);
+  });
+});
+
+describe('endSituation: Sax at the end of a session', () => {
+  it('a new level first', () => {
+    expect(endSituation({ percent: 40, mistakes: 6, leveledUp: true, level: 4 })).toEqual({
+      situation: 'levelUp',
+      vars: { n: 4, score: 40, mistakes: 6 },
+    });
+  });
+  it('then by score: 80 % and more, 50 to 79 %, under 50 %', () => {
+    const at = (percent: number) =>
+      endSituation({ percent, mistakes: 2, leveledUp: false, level: 1 }).situation;
+    expect([at(100), at(80), at(79), at(50), at(49), at(0)]).toEqual([
+      'endHigh',
+      'endHigh',
+      'endMid',
+      'endMid',
+      'endLow',
+      'endLow',
+    ]);
+  });
+});
+
+describe('homeSituation: Sax on the home screen', () => {
+  it('a full week, a streak, or a warm welcome', () => {
+    expect(homeSituation(14).situation).toBe('streakWeek');
+    expect(homeSituation(5)).toEqual({ situation: 'streak', vars: { n: 5 } });
+    expect(homeSituation(1).situation).toBe('comeback');
+    expect(homeSituation(0).situation).toBe('comeback');
   });
 });

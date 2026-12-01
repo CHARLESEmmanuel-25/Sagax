@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CreateSessionResponse, Question } from '@sagax/shared';
 import {
   answer,
+  answerFacts,
   comboLabel,
   explanationAccess,
   isCorrect,
@@ -107,5 +108,37 @@ describe('explanations: blurred for anonymous players, visible once registered',
   });
   it('registered → visible, and reading it earns +2 XP', () => {
     expect(explanationAccess(false)).toEqual({ visible: true, invite: null });
+  });
+});
+
+describe('answerFacts: what Sax reacts to after an answer', () => {
+  // session('daily') → q0 answer 0, q1 answer 1, q2 answer 2, q3 answer 3
+  it('nothing before an answer', () => {
+    expect(answerFacts(startRun(session('daily')), true)).toBeNull();
+  });
+
+  it('a right answer: combo, difficulty, seconds, rebound after a mistake', () => {
+    let run = answer(startRun(session('daily')), 0, 4200);
+    expect(answerFacts(run, true)).toEqual({
+      correct: true,
+      afterMistake: false,
+      combo: 1,
+      difficulty: 1,
+      seconds: 4.2,
+    });
+    run = answer(next(run), 0, 3000); // q1 wrong
+    run = answer(next(run), 2, 9000); // q2 right, just after a mistake
+    expect(answerFacts(run, true)).toMatchObject({ correct: true, afterMistake: true, combo: 1 });
+  });
+
+  it('a wrong answer: mistakes in a row and anonymous', () => {
+    let run = answer(startRun(session('daily')), 1, 1000); // q0 wrong
+    expect(answerFacts(run, true)).toEqual({ correct: false, mistakesInRow: 1, anonymous: true });
+    run = answer(next(run), 0, 1000); // q1 wrong
+    expect(answerFacts(run, false)).toEqual({
+      correct: false,
+      mistakesInRow: 2,
+      anonymous: false,
+    });
   });
 });
