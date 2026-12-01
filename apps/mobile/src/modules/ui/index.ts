@@ -6,6 +6,7 @@ export {
   Card,
   Chip,
   Medal,
+  MedalBadge,
   OopsPanel,
   QuestionCard,
   Screen,

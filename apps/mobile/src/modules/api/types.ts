@@ -1,4 +1,5 @@
 import type {
+  CategoryStatsView,
   CompleteSessionRequest,
   CreateSessionRequest,
   CreateSessionResponse,
@@ -23,6 +24,8 @@ export interface SagaxApi {
   getReadiness(): Promise<Readiness>;
   /** The categories the next daily session favours (home « Priorité »). */
   getFocus(): Promise<Focus>;
+  /** Rate per category (Premium only: premium_required otherwise). */
+  getStats(): Promise<CategoryStatsView>;
   setTestDate(request: Omit<TestDateRequest, 'timezone'>): Promise<TestDateResponse>;
   startSession(request: Omit<CreateSessionRequest, 'timezone'>): Promise<CreateSessionResponse>;
   completeSession(

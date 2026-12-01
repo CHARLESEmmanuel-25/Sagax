@@ -53,7 +53,14 @@ export type ColorToken = keyof typeof colors;
 /** space-n = n × 4 px (space-1 4, space-2 8, space-4 16, space-6 24, space-10 40). */
 export const spacing = (n: number) => n * 4;
 
-export const radius = { xs: 8, sm: 14, md: 20, app: 28 } as const;
+export const radius = {
+  xs: 8,
+  sm: 14,
+  md: 20,
+  app: 28,
+  /** Not a token: segments of bars are drawn as small cubes in the mock-ups (2 px). */
+  segment: 2,
+} as const;
 
 /** CSS box-shadow strings (React Native 0.76+ supports `boxShadow`). */
 export const shadows = {
@@ -105,6 +112,10 @@ export const type = {
   legende: style(fonts.mono500, 13, 1.35),
   /** Not a token: card and tile titles, between titre and label (mock-ups: 16 to 17 px). */
   sousTitre: style(fonts.rubik700, 17, 1.25, -0.01),
+  /** Not a token: small tile titles (mock-up « Accueil »: Inter 700, 14 px). */
+  labelPetit: style(fonts.inter700, 14, 1.2),
+  /** Not a token: small mono details in tiles (mock-up « Accueil »: 11 px). */
+  dataPetit: style(fonts.mono700, 11, 1.3),
   /** Not a token: fine print (disclaimers, tab labels). */
   petit: style(fonts.inter600, 12, 1.35),
 } as const satisfies Record<string, TextStyle>;
@@ -119,7 +130,13 @@ export const sizes = {
   control: 56,
   icon: 24,
   iconSmall: 16,
+  /** Icon inside a chip. */
+  iconChip: 14,
+  /** Right / wrong mark in an answer. */
+  iconMark: 20,
   avatar: 40,
+  /** Medal cube in a grid. */
+  medal: 48,
   avatarLarge: 96,
   /** Hairline under the tab bar and in lists. */
   hairline: 1,

@@ -148,7 +148,7 @@ function makeQuestion(category: Category, n: number, id: string): Question {
   }
 }
 
-export type FakeApiOptions = { registered?: boolean; now?: () => Date };
+export type FakeApiOptions = { registered?: boolean; premium?: boolean; now?: () => Date };
 
 export function createFakeApi(options: FakeApiOptions = {}): SagaxApi {
   const now = options.now ?? (() => new Date());
@@ -211,7 +211,7 @@ export function createFakeApi(options: FakeApiOptions = {}): SagaxApi {
     deleteAccount: async () => undefined,
     getEngagement: async () => engagement(),
     getEntitlements: async () => ({
-      premium: false,
+      premium: !!options.premium,
       trial: false,
       premiumUntil: null,
       fullTestsLeft: Math.max(0, 1 - state.fullTestsUsed),
@@ -226,6 +226,18 @@ export function createFakeApi(options: FakeApiOptions = {}): SagaxApi {
         daysLeft,
         score: Math.min(100, Math.round(state.totalCorrect / 2)),
       };
+    },
+    getStats: async () => {
+      if (!options.premium) throw new ApiError(403, 'premium_required', 'Premium feature');
+      return CATEGORIES.map((category) => ({
+        category,
+        answered: stats[category].answered,
+        correct: stats[category].correct,
+        rate: stats[category].answered
+          ? Math.round((100 * stats[category].correct) / stats[category].answered)
+          : null,
+        trend: [],
+      }));
     },
     getFocus: async () => {
       // Same rule as the back: never played first, then the lowest rate; ties keep CATEGORIES order.

@@ -8,6 +8,7 @@ import {
   type Auth,
   type KeyValueStore,
 } from './modules/auth/index.ts';
+import { createDailyTasks, type DailyTasks } from './modules/engagement/index.ts';
 import {
   createSettings,
   type SettingsService,
@@ -37,6 +38,8 @@ export type Services = {
   api: SagaxApi;
   /** Music, sounds, vibrations, kept on the phone. */
   settings: SettingsService;
+  /** Home tasks ticked once played today (kept on the phone). */
+  tasks: DailyTasks;
   /** Supabase token refresh follows the app state (no-op in fake mode). */
   setForeground(active: boolean): void;
 };
@@ -48,6 +51,8 @@ export function createServices(
     secureStore: KeyValueStore;
     settingsStore: SettingsStore;
     timezone: () => string;
+    /** Local day, YYYY-MM-DD. */
+    today: () => string;
   },
 ): Services {
   const { tracer } = deps;
@@ -75,5 +80,6 @@ export function createServices(
     { getToken: auth.getToken, timezone: deps.timezone, tracer },
   );
   const settings = createSettings(deps.settingsStore);
-  return { mode: kind, tracer, auth, api, settings, setForeground };
+  const tasks = createDailyTasks(deps.settingsStore, deps.today);
+  return { mode: kind, tracer, auth, api, settings, tasks, setForeground };
 }

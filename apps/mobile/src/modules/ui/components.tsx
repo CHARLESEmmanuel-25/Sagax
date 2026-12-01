@@ -17,12 +17,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { Sax } from '../mascot/index.ts';
 import MedalEarned from './assets/medaille-obtenue.svg';
+import { Icon } from './icons.tsx';
 import MedalLocked from './assets/medaille-verrouillee.svg';
 import {
   EXTRUDE,
   colors,
   radius,
   shadows,
+  sizes,
   spacing,
   type,
   type ColorToken,
@@ -40,16 +42,19 @@ export function Screen({
   children,
   tint = 'fond',
   tab,
+  ownBottom,
 }: {
   children: ReactNode;
   tint?: ColorToken;
   /** Inside the tabs: the tab bar already keeps clear of the home indicator. */
   tab?: boolean;
+  /** The screen keeps clear of the home indicator itself (a sheet down to the bottom edge). */
+  ownBottom?: boolean;
 }) {
   return (
     <SafeAreaView
       style={[styles.screen, { backgroundColor: colors[tint] }]}
-      edges={tab ? ['top'] : ['top', 'bottom']}
+      edges={tab || ownBottom ? ['top'] : ['top', 'bottom']}
     >
       {children}
     </SafeAreaView>
@@ -63,15 +68,21 @@ export function Txt({
   align,
   children,
   style,
+  fit,
 }: {
   v?: TypeToken;
   color?: ColorToken;
   align?: TextStyle['textAlign'];
   children: ReactNode;
   style?: StyleProp<TextStyle>;
+  /** One line, shrunk a little if needed (narrow tiles). */
+  fit?: boolean;
 }) {
   return (
-    <Text style={[type[v], { color: colors[color] }, align && { textAlign: align }, style]}>
+    <Text
+      style={[type[v], { color: colors[color] }, align && { textAlign: align }, style]}
+      {...(fit ? { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.8 } : {})}
+    >
       {children}
     </Text>
   );
@@ -154,7 +165,7 @@ const ANSWER = {
   },
   correct: {
     bg: colors.bleu,
-    border: colors.bleu,
+    border: colors.ink,
     text: colors.onBleu,
     shadow: shadows.extrudeBleu,
   },
@@ -192,7 +203,6 @@ export function Answer({
     });
   }, [state, shake]);
 
-  const mark = state === 'correct' ? '✓' : state === 'wrong' ? '✕' : '';
   const a11y = {
     idle: '',
     selected: ', sélectionnée',
@@ -220,9 +230,8 @@ export function Answer({
         <Txt v="label" style={[styles.grow, { color: s.text }]}>
           {children}
         </Txt>
-        <Txt v="label" style={{ color: state === 'wrong' ? colors.violetDeep : s.text }}>
-          {mark}
-        </Txt>
+        {state === 'correct' && <Icon name="check" size={sizes.iconMark} color="onBleu" />}
+        {state === 'wrong' && <Icon name="close" size={sizes.iconMark} color="violetDeep" />}
       </Pressable>
     </Animated.View>
   );
@@ -270,6 +279,8 @@ const CHIP = {
   or: { bg: colors.or, border: colors.or, text: colors.ink, shadow: shadows.extrudeOr },
   bleu: { bg: colors.bleuSoft, border: colors.bleuSoft, text: colors.bleuText, shadow: undefined },
   outline: { bg: colors.surface, border: colors.trait, text: colors.ink, shadow: undefined },
+  /** Premium feature tag. */
+  orSoft: { bg: colors.orSoft, border: colors.orSoft, text: colors.ink, shadow: undefined },
 } as const;
 
 /** Mono tag for data. `or`: what is earned (streak with icon="flame", XP). `bleu`: progress. */
@@ -279,7 +290,7 @@ export function Chip({
   children,
 }: {
   tone?: keyof typeof CHIP;
-  icon?: 'flame';
+  icon?: 'flame' | 'lock';
   children: ReactNode;
 }) {
   const t = CHIP[tone];
@@ -288,13 +299,19 @@ export function Chip({
       style={[styles.chip, { backgroundColor: t.bg, borderColor: t.border, boxShadow: t.shadow }]}
     >
       {icon === 'flame' && (
-        <Svg width={14} height={14} viewBox="0 0 24 24" accessibilityElementsHidden>
+        <Svg
+          width={sizes.iconChip}
+          height={sizes.iconChip}
+          viewBox="0 0 24 24"
+          accessibilityElementsHidden
+        >
           <Path
             d="M13 2c.5 3.5 5 5.5 5 11a6 6 0 0 1-12 0c0-3 1.5-4.5 3-6.5.3 2 1 3 2.3 3.7C11.8 7.5 12 5 13 2z"
             fill={t.text}
           />
         </Svg>
       )}
+      {icon === 'lock' && <Icon name="lock" size={sizes.iconChip} />}
       <Txt v="data" style={{ color: t.text }}>
         {children}
       </Txt>
@@ -304,13 +321,14 @@ export function Chip({
 
 // ---------- SegmentBar ----------
 
-/** Progress in segments, like cubes side by side, always with its value in mono. */
+/** Progress in segments, like cubes side by side, with its value in mono (or shown just above). */
 export function SegmentBar({
   value,
   total = 10,
   height = 10,
   tone = 'bleu',
   label,
+  hideValue,
 }: {
   value: number;
   total?: number;
@@ -318,9 +336,10 @@ export function SegmentBar({
   /** `or` only on a blue background (readiness in the countdown card). */
   tone?: 'bleu' | 'or';
   label?: string;
+  /** The value is already written right above the bar (mock-ups « Accueil »). */
+  hideValue?: boolean;
 }) {
   const filled = tone === 'or' ? colors.or : colors.bleu;
-  const empty = tone === 'or' ? colors.bleuDeep : colors.surface2;
   return (
     <View style={styles.row}>
       <View
@@ -331,37 +350,55 @@ export function SegmentBar({
         {Array.from({ length: total }, (_, i) => (
           <View
             key={i}
-            style={[styles.segment, { height, backgroundColor: i < value ? filled : empty }]}
+            style={[
+              styles.segment,
+              i < value
+                ? { height, backgroundColor: filled, borderColor: colors.ink }
+                : { height, backgroundColor: colors.surface2, borderColor: colors.trait },
+            ]}
           />
         ))}
       </View>
-      <Txt v="data" color={tone === 'or' ? 'onBleu' : 'ink'}>
-        {label ?? `${value}/${total}`}
-      </Txt>
+      {!hideValue && (
+        <Txt v="data" color={tone === 'or' ? 'onBleu' : 'ink'}>
+          {label ?? `${value}/${total}`}
+        </Txt>
+      )}
     </View>
   );
 }
 
 // ---------- OopsPanel ----------
 
-/** After a wrong answer: rises from the bottom. Sax "oups", the tip, +2 XP curiosity. */
+/**
+ * After a wrong answer: a violet sheet rises from the bottom, full width (maquette 10).
+ * Sax « oups » and his line, the tip with the right answer, +2 XP curiosity when awarded.
+ */
 export function OopsPanel({
   level = 1,
   title = 'Oups ! Même les renards se trompent.',
   answer,
-  xp = 2,
-  cta = 'Continuer',
+  xp,
+  cta = 'Compris, on continue',
   onContinue,
+  bottomInset = 0,
+  explanation,
   children,
 }: {
   level?: number;
   title?: string;
+  /** The right answer, in bold before the method. */
   answer: string;
-  xp?: number;
+  /** The method in one line; null when hidden (anonymous player): `children` is shown instead. */
+  explanation: string | null;
+  /** Curiosity XP just awarded (chip), or nothing. */
+  xp?: number | null;
   cta?: string;
   onContinue?: () => void;
-  /** The method, in one line (or <Blurred /> for an anonymous player). */
-  children: ReactNode;
+  /** Home indicator height: the sheet goes down to the bottom edge. */
+  bottomInset?: number;
+  /** Shown instead of the method when it is hidden (<Blurred /> and the invitation). */
+  children?: ReactNode;
 }) {
   const rise = useRef(new Animated.Value(1)).current;
   useEffect(() => {
@@ -371,23 +408,36 @@ export function OopsPanel({
       Animated.timing(rise, { toValue: 0, duration: 250, useNativeDriver: true }).start();
     });
   }, [rise]);
-  const translateY = rise.interpolate({ inputRange: [0, 1], outputRange: [0, 300] });
+  const translateY = rise.interpolate({ inputRange: [0, 1], outputRange: [0, 400] });
   return (
-    <Animated.View style={[styles.oops, { transform: [{ translateY }] }]}>
-      <View style={styles.row}>
-        <Sax mood="oops" level={level} size={88} />
-        <Txt v="titre" style={styles.grow}>
+    <Animated.View
+      style={[
+        styles.oops,
+        { paddingBottom: spacing(4) + bottomInset, transform: [{ translateY }] },
+      ]}
+    >
+      <View style={styles.oopsHead}>
+        <Sax mood="oops" level={level} size={117} />
+        <Txt v={title.length > 40 ? 'sousTitre' : 'titre'} style={[styles.grow, styles.oopsTitle]}>
           {title}
         </Txt>
       </View>
-      <Card style={styles.gap2}>
-        <Txt v="data" color="violetDeep">
-          L'ASTUCE
-        </Txt>
-        <Txt v="label">{answer}</Txt>
-        {children}
-      </Card>
-      <Chip tone="or">{`+${xp} XP curiosité`}</Chip>
+      <View style={[styles.card, styles.gap1]}>
+        <View style={[styles.row, styles.between]}>
+          <Txt v="data" color="violetDeep">
+            L’ASTUCE
+          </Txt>
+          {xp ? <Chip tone="or">{`+${xp} XP CURIOSITÉ`}</Chip> : null}
+        </View>
+        {explanation !== null ? (
+          <Txt>
+            <Txt v="label">{`${answer}. `}</Txt>
+            {explanation}
+          </Txt>
+        ) : (
+          children
+        )}
+      </View>
       <Button block onPress={onContinue}>
         {cta}
       </Button>
@@ -402,10 +452,13 @@ export function Medal({
   title,
   description,
   locked,
+  halo,
 }: {
   title: string;
-  description: string;
+  description?: string;
   locked?: boolean;
+  /** Just earned: golden glow (rare). */
+  halo?: boolean;
 }) {
   const Cube = locked ? MedalLocked : MedalEarned;
   return (
@@ -414,17 +467,37 @@ export function Medal({
         styles.card,
         styles.row,
         !locked && { backgroundColor: colors.orSoft, borderColor: colors.or },
+        halo && { boxShadow: shadows.haloOr },
       ]}
       accessible
-      accessibilityLabel={`${title}${locked ? ', à obtenir' : ', obtenue'}. ${description}`}
+      accessibilityLabel={`${title}${locked ? ', à obtenir' : ', obtenue'}. ${description ?? ''}`}
     >
       <Cube width={48} height={48} />
       <View style={[styles.grow, styles.gap1]}>
         <Txt v="label">{title}</Txt>
-        <Txt v="legende" color="inkMuted">
-          {description}
-        </Txt>
+        {description ? (
+          <Txt v="legende" color="inkMuted">
+            {description}
+          </Txt>
+        ) : null}
       </View>
+    </View>
+  );
+}
+
+/** Compact medal for a grid: the cube and its name under it. */
+export function MedalBadge({ title, earned }: { title: string; earned: boolean }) {
+  const Cube = earned ? MedalEarned : MedalLocked;
+  return (
+    <View
+      style={styles.badge}
+      accessible
+      accessibilityLabel={`${title}${earned ? ', obtenue' : ', à obtenir'}`}
+    >
+      <Cube width={sizes.medal} height={sizes.medal} />
+      <Txt v="petit" color={earned ? 'ink' : 'inkMuted'} align="center">
+        {title}
+      </Txt>
     </View>
   );
 }
@@ -498,15 +571,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing(2),
     paddingVertical: spacing(1),
   },
-  segments: { flexDirection: 'row', gap: spacing(1) },
-  segment: { flex: 1, borderRadius: radius.xs },
+  segments: { flexDirection: 'row', gap: spacing(0.5) },
+  segment: { flex: 1, borderRadius: radius.segment, borderWidth: sizes.hairline },
   oops: {
+    marginHorizontal: -spacing(4),
     backgroundColor: colors.violetSoft,
-    borderColor: colors.violet,
-    borderWidth: 2,
-    borderRadius: radius.md,
-    padding: spacing(4),
-    gap: spacing(4),
+    borderTopColor: colors.violet,
+    borderTopWidth: sizes.border,
+    borderTopLeftRadius: radius.md,
+    borderTopRightRadius: radius.md,
+    paddingTop: spacing(4),
+    paddingHorizontal: spacing(4),
+    gap: spacing(3),
   },
+  oopsHead: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing(3) },
+  oopsTitle: { paddingBottom: spacing(1) },
+  between: { justifyContent: 'space-between' },
+  badge: { alignItems: 'center', gap: spacing(1) },
   blurLine: { height: 12, borderRadius: radius.xs, backgroundColor: colors.surface2 },
 });

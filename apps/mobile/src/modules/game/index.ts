@@ -12,6 +12,7 @@ export {
   isCorrect,
   modeRules,
   next,
+  sessionXp,
   startRun,
   toCompleteRequest,
   type Feedback,

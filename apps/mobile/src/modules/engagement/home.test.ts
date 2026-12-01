@@ -85,6 +85,26 @@ describe('buildHome (accueil)', () => {
     ).toEqual({ label: 'ILLIMITÉ', available: true });
   });
 
+  it('« Plus que X questions » until the daily goal is reached', () => {
+    expect(buildHome(engagement, noDate, focus, free).goal.message).toBe('Plus que 6 questions');
+    const almost = { ...engagement, dailyGoal: { correct: 19, target: 20, reached: false } };
+    expect(buildHome(almost, noDate, focus, free).goal.message).toBe('Plus qu’une question');
+  });
+
+  it('level card: title and progress within the level (no next level = full bar)', () => {
+    expect(buildHome(engagement, noDate, focus, free).levelCard).toEqual({
+      title: 'Candidat',
+      xpLabel: '640/1000 XP',
+      progress: 0.1,
+    });
+    const top = { ...engagement, level: { ...engagement.level, nextLevelXp: null } };
+    expect(buildHome(top, noDate, focus, free).levelCard).toEqual({
+      title: 'Candidat',
+      xpLabel: '640 XP',
+      progress: 1,
+    });
+  });
+
   it('« À demain ! » once the daily goal is reached', () => {
     const done = { ...engagement, dailyGoal: { correct: 21, target: 20, reached: true } };
     expect(buildHome(done, noDate, focus, free).goal).toMatchObject({

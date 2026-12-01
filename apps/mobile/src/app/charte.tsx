@@ -107,10 +107,13 @@ export default function Charte() {
         ))}
 
         <Txt v="titre">Panneau Oups</Txt>
-        <OopsPanel level={4} answer="La bonne réponse : 42">
-          <Txt>Les écarts augmentent de 2 : +4, +6, +8, +10, +12.</Txt>
-        </OopsPanel>
-        <OopsPanel answer="La bonne réponse : 42" cta="Créer mon compte">
+        <OopsPanel
+          level={4}
+          answer="42"
+          xp={2}
+          explanation="Les écarts augmentent de 2 : +4, +6, +8, +10, +12."
+        />
+        <OopsPanel answer="42" explanation={null} cta="Créer mon compte">
           <Blurred />
         </OopsPanel>
 

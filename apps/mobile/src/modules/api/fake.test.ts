@@ -112,3 +112,19 @@ describe('fake focus', () => {
     ]);
   });
 });
+
+describe('fake stats (Premium)', () => {
+  it('premium_required for a free player', async () => {
+    await expect(createFakeApi().getStats()).rejects.toMatchObject({ code: 'premium_required' });
+  });
+  it('rate per category for a Premium player, null when never played', async () => {
+    const api = createFakeApi({ premium: true });
+    const s = await api.startSession({ mode: 'training', category: 'numeric' });
+    await api.completeSession(s.sessionId, { answers: allRight(s) });
+    const stats = await api.getStats();
+    expect(stats.map((c) => c.category)).toEqual(['sequence', 'verbal', 'numeric', 'deduction']);
+    expect(stats.find((c) => c.category === 'numeric')).toMatchObject({ rate: 100 });
+    expect(stats.find((c) => c.category === 'verbal')).toMatchObject({ answered: 0, rate: null });
+    expect((await api.getEntitlements()).premium).toBe(true);
+  });
+});

@@ -3,6 +3,7 @@ import type { CreateSessionResponse, Question } from '@sagax/shared';
 import {
   answer,
   answerFacts,
+  sessionXp,
   comboLabel,
   explanationAccess,
   isCorrect,
@@ -140,5 +141,17 @@ describe('answerFacts: what Sax reacts to after an answer', () => {
       mistakesInRow: 2,
       anonymous: false,
     });
+  });
+});
+
+describe('sessionXp: XP shown live (same rule as the back)', () => {
+  it('10 × difficulty, +5 under 8 s, nothing for a mistake', () => {
+    let run = startRun(session('daily'));
+    expect(sessionXp(run)).toBe(0);
+    run = answer(run, 0, 9000); // right, difficulty 1, slow → 10
+    expect(sessionXp(run)).toBe(10);
+    run = answer(next(run), 0, 1000); // wrong
+    run = answer(next(run), 2, 1000); // right, fast → 15
+    expect(sessionXp(run)).toBe(25);
   });
 });

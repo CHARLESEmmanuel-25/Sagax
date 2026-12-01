@@ -77,6 +77,7 @@ export function createHttpApi(options: HttpApiOptions): SagaxApi {
     getEntitlements: () => call('GET', '/me/entitlements', `/me/entitlements${tz()}`),
     getReadiness: () => call('GET', '/me/readiness', `/me/readiness${tz()}`),
     getFocus: () => call('GET', '/me/focus', '/me/focus'),
+    getStats: () => call('GET', '/me/stats', `/me/stats${tz()}`),
     setTestDate: (r) => call('PUT', '/me/test-date', '/me/test-date', { ...r, ...zone() }),
     startSession: (r) => call('POST', '/sessions', '/sessions', { ...r, ...zone() }),
     completeSession: (id, r) =>

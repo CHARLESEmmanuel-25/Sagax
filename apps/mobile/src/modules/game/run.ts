@@ -1,5 +1,6 @@
 // Game run on the device: local right/wrong against the answer sent by the back.
 // No scoring here: XP, levels and medals come from the back's summary.
+import { answerXp, comboMultiplier } from '@sagax/shared';
 import type { CompleteSessionRequest, CreateSessionResponse, Mode, Question } from '@sagax/shared';
 
 export type Feedback = {
@@ -73,6 +74,17 @@ export function answerFacts(run: Run, anonymous: boolean) {
   };
 }
 
+/** XP won so far in this session (the back's rule, for display; the summary is the reference). */
+export function sessionXp(run: Run): number {
+  return answerXp(
+    run.answers.map((a) => ({
+      difficulty: run.questions.find((q) => q.id === a.questionId)?.difficulty ?? 1,
+      correct: a.correct,
+      timeMs: a.timeMs,
+    })),
+  );
+}
+
 export function next(run: Run): Run {
   const index = run.index + 1;
   return { ...run, index, last: null, finished: index >= run.questions.length };
@@ -91,8 +103,8 @@ export const toCompleteRequest = (run: Run): Omit<CompleteSessionRequest, 'timez
 
 /** Same thresholds as the back multiplier (×1,5 from 3, ×2 from 5, ×3 from 10), for display. */
 export function comboLabel(combo: number): string {
-  const multiplier = combo >= 10 ? '×3' : combo >= 5 ? '×2' : combo >= 3 ? '×1,5' : null;
-  return multiplier ? `SÉRIE ${combo} · ${multiplier}` : `SÉRIE ${combo}`;
+  const m = comboMultiplier(combo);
+  return m > 1 ? `SÉRIE ${combo} · ×${String(m).replace('.', ',')}` : `SÉRIE ${combo}`;
 }
 
 export type ModeRules = {

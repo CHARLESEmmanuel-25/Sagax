@@ -1,10 +1,11 @@
 import type { Category, Mode } from '@sagax/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError } from '../../modules/api/index.ts';
 import { knownLevel } from '../../modules/engagement/index.ts';
-import { Sax, sax, type Said } from '../../modules/mascot/index.ts';
+import { sax, type Said } from '../../modules/mascot/index.ts';
 import {
   answer,
   answerFacts,
@@ -16,28 +17,28 @@ import {
   INVITE,
   modeRules,
   next,
+  sessionXp,
   setFinished,
   startRun,
   toCompleteRequest,
   type Run,
 } from '../../modules/game/index.ts';
 import {
-  Blurred,
-  Txt,
-  Button,
-  Card,
-  Chip,
   Answer,
+  Blurred,
+  Button,
+  Chip,
   IconButton,
   Loading,
+  OopsPanel,
   Problem,
+  QuestionCard,
   SaxBubble,
   Screen,
   SegmentBar,
-  colors,
+  Txt,
   goBack,
   spacing,
-  type,
   type AnswerState,
 } from '../../modules/ui/index.ts';
 import { useServices } from '../../services-context.tsx';
@@ -60,6 +61,7 @@ export default function SessionScreen() {
     mode === 'full_test' ? sax.say('beforeFullTest', {}, { fullTest: true }) : null,
   );
   const level = mode === 'placement' ? 1 : knownLevel();
+  const insets = useSafeAreaInsets();
   const shownAt = useRef(Date.now());
   const completing = useRef(false);
 
@@ -169,85 +171,90 @@ export default function SessionScreen() {
       ? null
       : `${String(Math.floor(secondsLeft / 60)).padStart(2, '0')}:${String(secondsLeft % 60).padStart(2, '0')}`;
 
+  const xp = sessionXp(run);
+
   return (
-    <Screen tint={showOups ? 'violetSoft' : 'fond'}>
+    <Screen ownBottom>
       <View style={styles.header}>
         <IconButton icon="close" label="Quitter la séance" onPress={quit} />
         <View style={styles.headerRight}>
-          {clock && <Txt v="data">{clock}</Txt>}
+          {clock && <Chip tone="outline">{clock}</Chip>}
           {rules.feedback && (
-            <Chip tone={run.combo >= 3 ? 'or' : 'neutral'}>{comboLabel(run.combo)}</Chip>
+            <Chip tone={run.combo >= 3 ? 'or' : 'neutral'} icon="flame">
+              {comboLabel(run.combo)}
+            </Chip>
           )}
+          {rules.feedback && <Chip>{`${xp} XP`}</Chip>}
         </View>
       </View>
       <View style={styles.progress}>
-        <View style={{ flex: 1 }}>
-          <SegmentBar total={run.questions.length} value={run.index + (feedback ? 1 : 0)} />
+        <View style={styles.grow}>
+          <SegmentBar
+            total={run.questions.length}
+            value={run.index + (feedback ? 1 : 0)}
+            hideValue
+          />
         </View>
-        <Txt v="legende">{`Q ${String(run.index + 1).padStart(2, '0')}/${run.questions.length}`}</Txt>
+        <Txt v="data">{`Q ${String(run.index + 1).padStart(2, '0')}/${run.questions.length}`}</Txt>
       </View>
 
-      <ScrollView contentContainerStyle={styles.body}>
-        <Card>
-          <Txt v="data" color="bleuText">
-            {CATEGORY_LABELS[question.category]}
-          </Txt>
-          <Text style={styles.prompt}>{question.prompt}</Text>
-        </Card>
-        <View style={styles.choices}>
+      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        <QuestionCard
+          category={CATEGORY_LABELS[question.category]}
+          difficulty={question.difficulty}
+        >
+          {question.prompt}
+        </QuestionCard>
+        <View style={[styles.choices, showOups && styles.grid]}>
           {question.choices.map((c, i) => (
-            <Answer
-              key={i}
-              index={(i + 1) as 1 | 2 | 3 | 4}
-              state={state(i)}
-              disabled={!!feedback}
-              onPress={() => setSelected(i)}
-            >
-              {c}
-            </Answer>
+            <View key={i} style={showOups ? styles.half : undefined}>
+              <Answer
+                index={(i + 1) as 1 | 2 | 3 | 4}
+                state={state(i)}
+                disabled={!!feedback}
+                onPress={() => setSelected(i)}
+              >
+                {c}
+              </Answer>
+            </View>
           ))}
         </View>
-
-        {showOups && (
-          <View style={styles.oups}>
-            <View style={styles.oupsHeader}>
-              <Sax mood="oops" level={level} size={88} />
-              <Txt v="titre" style={styles.grow}>
-                {said?.text ?? 'Pas encore !'}
-              </Txt>
-            </View>
-            <Card>
-              <View style={styles.tipHeader}>
-                <Txt v="data" color="violet">
-                  L’astuce
-                </Txt>
-                {tipXp && <Chip tone="or">+2 XP CURIOSITÉ</Chip>}
-              </View>
-              {access.visible ? <Txt>{question.explanation}</Txt> : <Blurred />}
-              {!access.visible && (
-                <Txt color="inkMuted">{`${INVITE} : crée ton compte pour lire les astuces.`}</Txt>
-              )}
-            </Card>
-          </View>
-        )}
       </ScrollView>
 
-      {!showOups && (
-        <SaxBubble mood={said?.mood ?? 'thinking'} level={level} size={56} text={said?.text} />
+      {showOups ? (
+        <OopsPanel
+          level={level}
+          title={said?.text ?? 'Pas encore !'}
+          answer={question.choices[question.answerIndex] ?? ''}
+          explanation={access.visible ? question.explanation : null}
+          xp={tipXp ? CURIOSITY_XP : null}
+          onContinue={() => advance(run)}
+          bottomInset={insets.bottom}
+        >
+          <Blurred />
+          <Txt color="inkMuted">{`${INVITE} : crée ton compte pour lire les astuces.`}</Txt>
+        </OopsPanel>
+      ) : (
+        <View style={[styles.footer, { paddingBottom: spacing(3) + insets.bottom }]}>
+          <SaxBubble mood={said?.mood ?? 'thinking'} level={level} size={56} text={said?.text} />
+          {!feedback && (
+            <Button onPress={validate} disabled={selected === null}>
+              {mode === 'full_test' ? 'Suivante' : 'Valider'}
+            </Button>
+          )}
+          {rules.hint && (
+            <Txt v="legende" color="inkMuted">
+              {rules.hint}
+            </Txt>
+          )}
+        </View>
       )}
-      <View style={styles.footer}>
-        {showOups ? (
-          <Button onPress={() => advance(run)}>Compris, on continue</Button>
-        ) : !feedback ? (
-          <Button onPress={validate} disabled={selected === null}>
-            {mode === 'full_test' ? 'Suivante' : 'Valider'}
-          </Button>
-        ) : null}
-        {rules.hint && <Text style={styles.hint}>{rules.hint}</Text>}
-      </View>
     </Screen>
   );
 }
+
+/** Curiosity XP for reading the tip after a mistake (the back's rule). */
+const CURIOSITY_XP = 2;
 
 const styles = StyleSheet.create({
   header: {
@@ -256,20 +263,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingTop: spacing(2),
   },
-  headerRight: { flexDirection: 'row', gap: spacing(3), alignItems: 'center' },
-  progress: { flexDirection: 'row', alignItems: 'center', gap: spacing(3), marginTop: spacing(4) },
-  body: { gap: spacing(4), paddingVertical: spacing(4) },
-  prompt: { ...type.question, color: colors.ink, marginTop: spacing(2) },
-  choices: { gap: spacing(3) },
-  oups: { gap: spacing(3) },
-  oupsHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing(3) },
-  grow: { flex: 1 },
-  tipHeader: {
+  headerRight: { flexDirection: 'row', gap: spacing(2), alignItems: 'center' },
+  progress: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: spacing(2),
+    gap: spacing(2.5),
+    marginTop: spacing(3),
   },
-  footer: { gap: spacing(2), paddingBottom: spacing(3) },
-  hint: { ...type.petit, color: colors.inkMuted, textAlign: 'center' },
+  body: { gap: spacing(4), paddingVertical: spacing(4) },
+  choices: { gap: spacing(3) },
+  grid: { flexDirection: 'row', flexWrap: 'wrap' },
+  half: { width: '48%' },
+  grow: { flex: 1 },
+  footer: { gap: spacing(3) },
 });

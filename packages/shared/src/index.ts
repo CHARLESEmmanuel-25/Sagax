@@ -178,3 +178,27 @@ export type PlanView = {
     )[];
   }[];
 };
+
+// --- XP rule (shared: the back computes it, the app shows it live during a session) ---
+
+/** Combo multiplier: ×1,5 from 3 right answers in a row, ×2 from 5, ×3 from 10. */
+export const comboMultiplier = (inARow: number) =>
+  inARow >= 10 ? 3 : inARow >= 5 ? 2 : inARow >= 3 ? 1.5 : 1;
+
+/** 10 × difficulty, +5 under 8 s, × combo multiplier (reset by a mistake). */
+export function answerXp(
+  answers: { difficulty: Difficulty; correct: boolean; timeMs: number }[],
+): number {
+  let inARow = 0;
+  let xp = 0;
+  for (const a of answers) {
+    if (!a.correct) {
+      inARow = 0;
+      continue;
+    }
+    inARow++;
+    const base = 10 * a.difficulty + (a.timeMs < 8_000 ? 5 : 0);
+    xp += Math.round(base * comboMultiplier(inARow));
+  }
+  return xp;
+}

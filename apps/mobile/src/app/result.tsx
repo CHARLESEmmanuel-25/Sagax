@@ -1,16 +1,18 @@
 import { Redirect } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { rememberLevel } from '../modules/engagement/index.ts';
-import { endSituation, sax, type Said } from '../modules/mascot/index.ts';
-import { buildResult, getFinished, type Mistake } from '../modules/game/index.ts';
+import { Sax, endSituation, sax, type Mood, type Said } from '../modules/mascot/index.ts';
+import { buildResult, getFinished, type Mistake, type Run } from '../modules/game/index.ts';
 import {
   Blurred,
   Txt,
   Button,
   Card,
   Chip,
+  Medal,
   SaxBubble,
+  StairsHome,
   Screen,
   SegmentBar,
   colors,
@@ -27,7 +29,7 @@ const inviteSoon = () =>
   );
 
 export default function Result() {
-  const { auth } = useServices();
+  const { auth, tasks, tracer } = useServices();
   const finished = getFinished();
   const [isAnonymous, setIsAnonymous] = useState(true);
   const [showCorrection, setShowCorrection] = useState(false);
@@ -45,6 +47,10 @@ export default function Result() {
   });
   const level = finished?.summary.reward.level.level ?? 1;
   useEffect(() => rememberLevel(level), [level]);
+  const mode = finished?.summary.mode;
+  useEffect(() => {
+    if (mode) tasks.markDone(mode).catch((e: unknown) => tracer.error(e));
+  }, [mode, tasks, tracer]);
 
   useEffect(() => {
     auth.ready().then(
@@ -125,64 +131,105 @@ export default function Result() {
     );
   }
 
+  const levelInfo = reward.level;
+  const levelSegments = levelInfo.nextLevelXp
+    ? Math.floor(
+        (10 * (levelInfo.xp - levelInfo.levelStartXp)) /
+          (levelInfo.nextLevelXp - levelInfo.levelStartXp),
+      )
+    : 10;
+
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.body}>
-        <Txt v="display">Séance terminée</Txt>
-        <SaxBubble mood={said?.mood ?? 'joy'} level={level} size={96} text={said?.text} />
-        <Txt v="chiffre">{`${score.correct}/${score.total}`}</Txt>
+      <View style={styles.header}>
+        <Txt v="titre">Séance terminée</Txt>
+        <Chip>{duration(finished.run)}</Chip>
+      </View>
+      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        <ResultStairs level={level} mood={said?.mood ?? 'joy'} />
+        <View style={styles.scoreRow}>
+          <Txt v="chiffre">{`${score.correct}/${score.total}`}</Txt>
+          {said && (
+            <Txt v="label" style={styles.scoreLine}>
+              {said.text}
+            </Txt>
+          )}
+        </View>
         <View style={styles.chips}>
           <Chip tone="or">{`+${reward.xp.total} XP`}</Chip>
-          <Chip tone="or">{`${reward.streak.days} JOUR${reward.streak.days > 1 ? 'S' : ''}`}</Chip>
-          <Chip>{`OBJECTIF ${reward.dailyGoal.correct}/${reward.dailyGoal.target}`}</Chip>
+          <Chip tone="or" icon="flame">
+            {`${reward.streak.days} JOUR${reward.streak.days > 1 ? 'S' : ''}`}
+          </Chip>
+          <Chip>{`OBJECTIF ${Math.min(reward.dailyGoal.correct, reward.dailyGoal.target)}/${reward.dailyGoal.target}`}</Chip>
+          {reward.sprintRecord?.isNew && (
+            <Chip tone="bleu">{`NOUVEAU RECORD ${reward.sprintRecord.best}`}</Chip>
+          )}
         </View>
-        <View style={{ gap: spacing(2) }}>
+        <View style={styles.level}>
           <View style={styles.row}>
-            <Txt v="label">{`Niveau ${reward.level.level} · ${reward.level.title}`}</Txt>
-            <Txt v="legende">
-              {reward.level.nextLevelXp
-                ? `${reward.level.xp}/${reward.level.nextLevelXp} XP`
-                : `${reward.level.xp} XP`}
+            <Txt v="labelPetit">{`Niveau ${levelInfo.level} · ${levelInfo.title}`}</Txt>
+            <Txt v="data">
+              {levelInfo.nextLevelXp
+                ? `${levelInfo.xp}/${levelInfo.nextLevelXp} XP`
+                : `${levelInfo.xp} XP`}
             </Txt>
           </View>
-          <SegmentBar
-            total={10}
-            value={
-              reward.level.nextLevelXp
-                ? Math.floor(
-                    (10 * (reward.level.xp - reward.level.levelStartXp)) /
-                      (reward.level.nextLevelXp - reward.level.levelStartXp),
-                  )
-                : 10
-            }
-          />
+          <SegmentBar total={10} value={levelSegments} hideValue />
         </View>
         {reward.newMedals.map((m) => (
-          <Card key={m.id} style={{ backgroundColor: colors.orSoft, borderColor: colors.or }}>
-            <Txt v="label">{`Nouvelle médaille : ${m.title}`}</Txt>
-          </Card>
+          <Medal key={m.id} title={`Nouvelle médaille : ${m.title}`} halo />
         ))}
-        {reward.sprintRecord?.isNew && (
-          <Chip tone="bleu">{`NOUVEAU RECORD : ${reward.sprintRecord.best}`}</Chip>
-        )}
         {showCorrection && mistakesCard}
       </ScrollView>
       <View style={[styles.row, styles.footer]}>
-        <View style={{ flex: 1 }}>
+        <View style={styles.grow}>
           <Button variant="secondary" onPress={() => setShowCorrection((v) => !v)}>
             {showCorrection ? 'Masquer' : 'Correction'}
           </Button>
         </View>
-        <View style={{ flex: 1 }}>
-          <Button onPress={() => goHome()}>Continuer</Button>
+        <View style={styles.grow}>
+          <Button onPress={goHome}>Continuer</Button>
         </View>
       </View>
     </Screen>
   );
 }
 
+/** Time spent answering, mm:ss. */
+function duration(run: Run): string {
+  const s = Math.round(run.answers.reduce((sum, a) => sum + a.timeMs, 0) / 1000);
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/** escalier-accueil.svg is 390 × 230; Sax stands on the top step (x 225–267, top face at y 58). */
+const STAIRS = { width: 390, height: 230, saxHeight: 123, saxLeft: 206, saxTop: -57 } as const;
+
+function ResultStairs({ level, mood }: { level: number; mood: Mood }) {
+  const k = useWindowDimensions().width / STAIRS.width;
+  return (
+    <View style={[styles.stairs, { height: STAIRS.height * k }]}>
+      <StairsHome width={STAIRS.width * k} height={STAIRS.height * k} />
+      <View style={[styles.saxOnStairs, { left: STAIRS.saxLeft * k, top: STAIRS.saxTop * k }]}>
+        <Sax mood={mood} level={level} size={STAIRS.saxHeight * k} />
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   body: { gap: spacing(4), paddingVertical: spacing(5) },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingTop: spacing(2),
+  },
+  stairs: { marginHorizontal: -spacing(4), marginTop: spacing(14) },
+  saxOnStairs: { position: 'absolute' },
+  scoreRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing(3.5) },
+  scoreLine: { flex: 1, paddingBottom: spacing(2) },
+  level: { gap: spacing(1.5) },
+  grow: { flex: 1 },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',

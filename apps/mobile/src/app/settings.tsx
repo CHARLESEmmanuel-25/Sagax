@@ -13,7 +13,7 @@ const ROWS: { key: keyof Settings; title: string; detail: string }[] = [
 
 /** Settings, saved on the phone. Dev section (charter, reset) only in development builds. */
 export default function SettingsScreen() {
-  const { auth, settings, tracer } = useServices();
+  const { auth, settings, tasks, tracer } = useServices();
   const [values, setValues] = useState<Settings>(DEFAULT_SETTINGS);
 
   useEffect(() => {
@@ -37,6 +37,7 @@ export default function SettingsScreen() {
           onPress: async () => {
             try {
               await settings.clear();
+              await tasks.clear();
               await auth.reset();
               await auth.ready();
               if (router.canDismiss()) router.dismissAll();

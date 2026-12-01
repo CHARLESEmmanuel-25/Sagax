@@ -15,6 +15,7 @@ const base = {
     removeItem: async () => undefined,
   },
   timezone: () => 'Europe/Paris',
+  today: () => '2026-12-01',
 };
 
 describe('createServices (EXPO_PUBLIC_* configuration)', () => {

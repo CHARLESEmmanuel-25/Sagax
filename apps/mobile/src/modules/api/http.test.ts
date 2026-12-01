@@ -100,3 +100,13 @@ describe('focus route', () => {
     expect(calls[0]?.url).toBe('https://ref.supabase.co/functions/v1/api/me/focus');
   });
 });
+
+describe('stats route (Premium)', () => {
+  it('GET /api/me/stats with the time zone', async () => {
+    const { api, calls } = setup(() => json([]));
+    expect(await api.getStats()).toEqual([]);
+    expect(calls[0]?.url).toBe(
+      'https://ref.supabase.co/functions/v1/api/me/stats?timezone=Europe%2FParis',
+    );
+  });
+});

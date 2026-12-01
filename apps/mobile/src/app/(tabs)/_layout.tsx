@@ -13,7 +13,7 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarActiveTintColor: colors.bleu,
         tabBarInactiveTintColor: colors.inkMuted,
-        tabBarLabelStyle: { ...type.petit, fontSize: type.petit.fontSize },
+        tabBarLabelStyle: { fontFamily: type.petit.fontFamily, fontSize: type.petit.fontSize },
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopColor: colors.ink,

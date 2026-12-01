@@ -12,6 +12,8 @@ export const services: Services = createServices(configFromEnv(), {
   secureStore: SecureStore,
   settingsStore: AsyncStorage,
   timezone: () => Intl.DateTimeFormat().resolvedOptions().timeZone,
+  // en-CA formats the local date as YYYY-MM-DD.
+  today: () => new Date().toLocaleDateString('en-CA'),
 });
 
 const ServicesContext = createContext<Services>(services);
