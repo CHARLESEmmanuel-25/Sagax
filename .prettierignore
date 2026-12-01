@@ -7,3 +7,4 @@ supabase/config.jsonc
 apps/mobile/.expo
 apps/mobile/dist
 apps/mobile/expo-env.d.ts
+docs
